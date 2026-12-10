@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Home,
   Library,
-  PlusCircle,
   HardDrive,
   CarFront,
   Play,
@@ -45,6 +45,7 @@ import {
   syncMediaSessionPosition,
 } from './services/mediaSession';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { apiUrl } from './utils/apiUrl';
 import { formatDuration, formatSourceLabel } from './utils/format';
 import { CoverArt } from './components/CoverArt';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -269,7 +270,7 @@ export default function App() {
         audio.src =
           activeTrack.sourceType === 'spotify'
             ? activeTrack.remoteAudioUrl
-            : `/api/audio/proxy?url=${encodeURIComponent(activeTrack.remoteAudioUrl)}`;
+            : apiUrl(`/api/audio/proxy?url=${encodeURIComponent(activeTrack.remoteAudioUrl)}`);
         audio.playbackRate = playbackRate;
         if (isPlaying) {
           void audio.play().catch(() => setIsPlaying(false));
@@ -479,7 +480,9 @@ export default function App() {
     );
 
     try {
-      const response = await fetch(`/api/audio/proxy?url=${encodeURIComponent(track.remoteAudioUrl)}`);
+      const response = await fetch(
+        apiUrl(`/api/audio/proxy?url=${encodeURIComponent(track.remoteAudioUrl)}`)
+      );
       if (!response.ok) {
         const errPayload = await response.json().catch(() => ({}));
         throw new Error(errPayload.error || 'Download failed.');
@@ -556,7 +559,7 @@ export default function App() {
 
   const handleAddYouTubeLink = async (url: string): Promise<{ ok: boolean; error?: string }> => {
     try {
-      const res = await fetch('/api/youtube/resolve', {
+      const res = await fetch(apiUrl('/api/youtube/resolve'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url }),
@@ -597,7 +600,7 @@ export default function App() {
   const handleSearchYouTube = useCallback(
     async (query: string): Promise<{ results: YouTubeSearchResult[]; error?: string }> => {
       try {
-        const res = await fetch('/api/youtube/search', {
+        const res = await fetch(apiUrl('/api/youtube/search'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ query }),
@@ -893,7 +896,7 @@ export default function App() {
         <nav className="flex items-center gap-7 text-sm font-medium">
           {[
             { id: 'library' as AppView, label: 'Home' },
-            { id: 'sources' as AppView, label: 'Add Audio' },
+            { id: 'sources' as AppView, label: 'Library' },
             { id: 'vault' as AppView, label: 'Vault' },
             { id: 'car' as AppView, label: 'Drive Mode' },
             { id: 'auto-sim' as AppView, label: 'Auto' },
@@ -941,10 +944,16 @@ export default function App() {
       </header>
 
       {/* Main Workspace */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+      <main
+        className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 ${
+          (view === 'sources' || view === 'vault') && activeTrack
+            ? 'pb-36 lg:pb-24'
+            : 'pb-24 lg:pb-10'
+        }`}
+      >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Primary Content Column */}
-          <div className={view === 'auto-sim' ? 'lg:col-span-12' : 'lg:col-span-8'}>
+          <div className={view === 'library' ? 'lg:col-span-8' : 'lg:col-span-12'}>
             {view === 'library' && (
               <LibraryView
                 tracks={tracks}
@@ -1005,8 +1014,8 @@ export default function App() {
             )}
           </div>
 
-          {/* Persistent Spotify Now Playing Sidebar */}
-          {view !== 'auto-sim' && (
+          {/* Full Spotify Now Playing Sidebar (Home only) */}
+          {view === 'library' && (
             <aside className="lg:col-span-4 lg:sticky lg:top-24">
               <div className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
                 {activeTrack ? (
@@ -1157,6 +1166,96 @@ export default function App() {
         />
       )}
 
+      {/* Compact Bottom Audio Ribbon (shown on Library & Vault pages instead of full player) */}
+      {(view === 'sources' || view === 'vault') && activeTrack && (
+        <div
+          role="region"
+          aria-label="Audio controls"
+          className="fixed bottom-[60px] lg:bottom-0 left-0 right-0 z-20 bg-[#14171B]/95 backdrop-blur-md border-t border-white/[0.08]"
+        >
+          <div className="h-[2px] w-full bg-[#242830]">
+            <div
+              className="h-full bg-[#1ED760] transition-[width] duration-200"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[52px] lg:h-[60px] flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setView('library')}
+              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+              title="Open full player on Home"
+            >
+              <CoverArt
+                src={activeTrack.artworkUrl}
+                alt={activeTrack.title}
+                sourceType={activeTrack.sourceType}
+                className="w-9 h-9 lg:w-10 lg:h-10 rounded-md shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sm:text-sm font-semibold text-white group-hover:text-[#1ED760] transition-colors truncate">
+                  {activeTrack.title}
+                </p>
+                <p className="text-[11px] text-zinc-400 truncate">
+                  {activeTrack.creator}
+                  {duration > 0 && ` · ${formatDuration(currentTime)} / ${formatDuration(duration)}`}
+                </p>
+              </div>
+            </button>
+
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => seekRelative(-15)}
+                className="hidden sm:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                aria-label="Rewind 15 seconds"
+                title="Rewind 15s"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => playPrevTrack('player')}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                aria-label="Previous track"
+              >
+                <SkipBack className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => togglePlay('player')}
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center hover:bg-[#3BE477] transition-colors cursor-pointer"
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+              >
+                {isPlaying ? (
+                  <Pause className="w-4 h-4 fill-[#090B0E]" />
+                ) : (
+                  <Play className="w-4 h-4 fill-[#090B0E] ml-0.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => playNextTrack('player')}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                aria-label="Next track"
+              >
+                <SkipForward className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => seekRelative(15)}
+                className="hidden sm:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                aria-label="Forward 15 seconds"
+                title="Forward 15s"
+              >
+                <RotateCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Thumb Tab Bar (< 15% aggregate sticky height) */}
       {view !== 'car' && (
         <nav
@@ -1164,8 +1263,8 @@ export default function App() {
           className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0E]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] pb-safe"
         >
           {[
-            { id: 'library' as AppView, label: 'Home', Icon: Library },
-            { id: 'sources' as AppView, label: 'Add', Icon: PlusCircle },
+            { id: 'library' as AppView, label: 'Home', Icon: Home },
+            { id: 'sources' as AppView, label: 'Library', Icon: Library },
             { id: 'vault' as AppView, label: 'Vault', Icon: HardDrive },
             { id: 'car' as AppView, label: 'Drive', Icon: CarFront },
           ].map(({ id, label, Icon }) => {
@@ -1193,7 +1292,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
+          className={`fixed bottom-20 lg:bottom-20 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
             toast.kind === 'warning'
               ? 'bg-amber-400 text-[#090B0E]'
               : 'bg-[#181B20] border border-white/10 text-white'

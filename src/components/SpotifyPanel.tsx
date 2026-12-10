@@ -16,6 +16,7 @@ import type {
   SpotifyPlaylistTrack,
   SpotifyProfile,
 } from '../types/media';
+import { apiUrl } from '../utils/apiUrl';
 import { isTrustedOAuthOrigin } from '../utils/oauthOrigin';
 import { formatDuration } from '../utils/format';
 
@@ -65,7 +66,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
     setLoadingPlaylists(true);
     setError(null);
     try {
-      const resp = await fetch('/api/spotify/playlists', { credentials: 'include' });
+      const resp = await fetch(apiUrl('/api/spotify/playlists'), { credentials: 'include' });
       const data = await resp.json();
       if (resp.status === 401) {
         setConnected(false);
@@ -88,7 +89,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
   const checkAuthStatus = useCallback(async () => {
     setCheckingStatus(true);
     try {
-      const resp = await fetch('/api/auth/status', { credentials: 'include' });
+      const resp = await fetch(apiUrl('/api/auth/status'), { credentials: 'include' });
       if (resp.ok) {
         const data = (await resp.json()) as {
           connected: boolean;
@@ -150,7 +151,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
     setConnecting(true);
 
     try {
-      const resp = await fetch('/api/auth/url', { credentials: 'include' });
+      const resp = await fetch(apiUrl('/api/auth/url'), { credentials: 'include' });
       const data = (await resp.json()) as { url?: string; error?: string };
       if (!resp.ok || !data.url) {
         setConnecting(false);
@@ -174,7 +175,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
         setConnecting(false);
 
         try {
-          const statusRes = await fetch('/api/auth/status', { credentials: 'include' });
+          const statusRes = await fetch(apiUrl('/api/auth/status'), { credentials: 'include' });
           if (statusRes.ok) {
             const statusData = (await statusRes.json()) as {
               connected: boolean;
@@ -198,7 +199,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
 
   const handleDisconnect = async () => {
     try {
-      await fetch('/api/auth/logout', {
+      await fetch(apiUrl('/api/auth/logout'), {
         method: 'POST',
         credentials: 'include',
       });
@@ -217,9 +218,12 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
     setLoadingTracks(true);
     setError(null);
     try {
-      const resp = await fetch(`/api/spotify/playlists/${encodeURIComponent(playlist.id)}/tracks`, {
-        credentials: 'include',
-      });
+      const resp = await fetch(
+        apiUrl(`/api/spotify/playlists/${encodeURIComponent(playlist.id)}/tracks`),
+        {
+          credentials: 'include',
+        }
+      );
       const data = await resp.json();
       if (resp.status === 401) {
         setConnected(false);

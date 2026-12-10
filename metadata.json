@@ -1,6 +1,6 @@
 {
   "name": "DriveCast Audio",
-  "description": "Installable Android PWA audio player with offline download vault, Media Session lock-screen controls, Car Mode, and Android Auto simulator.",
+  "description": "Android car audio player with offline download vault, Media Session lock-screen controls, Drive Mode, Spotify playlists, and Android Auto simulator.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

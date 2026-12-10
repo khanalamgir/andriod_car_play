@@ -1,20 +1,25 @@
 # DriveCast Audio
 
-Installable Android PWA and car audio companion featuring offline IndexedDB storage with quota management, background `<audio>` playback with W3C Media Session lock-screen and steering-wheel controls, Podcast RSS importing, YouTube audio-only voice search/streaming, Spotify playlist integration, Car Mode, and an Android Auto simulator.
+Native-packaged Android driving audio player (`com.drivecast.audio`) built with React, Vite, and Capacitor, paired with a self-hosted Node/Express backend (`server.ts`). Features offline IndexedDB audio storage with quota management, background `<audio>` playback with Android Media Session lock-screen and Bluetooth steering-wheel controls, Podcast RSS importing, YouTube voice search & audio streaming, Spotify playlist browsing, and a high-contrast Drive Mode inspired by Spotify and Waze.
 
 ---
 
 ## 1. Prerequisites
 
-Before compiling the app or building an Android APK locally, install:
+Install these tools on your build machine (macOS, Linux, or Windows):
 
-- **Node.js 22+** and **npm** (or **Node.js 20+** using `npx tsx server.ts`)
+- **Node.js 22+** and **npm**
 - **Java Development Kit (JDK) 17** (`JAVA_HOME` configured)
-- **Android Studio** (with **Android SDK**, **Android SDK Platform-Tools**, and **Command-Line Tools** installed and `ANDROID_HOME` configured)
+- **Android Studio** (latest release) with:
+  - **Android SDK Platform 35** (or 34 minimum for Google Play compliance)
+  - **Android SDK Build-Tools** and **Android SDK Platform-Tools** (`adb`)
+  - `ANDROID_HOME` configured in your shell environment
 
 ---
 
-## 2. Environment & Server Setup (Self-Hosted)
+## 2. Backend Server Setup (Self-Hosted)
+
+The Express backend (`server.ts`) handles Spotify OAuth token exchange, Podcast RSS parsing/proxying, and YouTube search/resolution so no API secrets are ever shipped inside the Android app.
 
 1. Install dependencies:
    ```bash
@@ -23,10 +28,10 @@ Before compiling the app or building an Android APK locally, install:
 
 2. Create a `.env` file in the project root (based on `.env.example`):
    ```env
-   # Public URL where your server is hosted (HTTPS required for production PWA & mobile OAuth)
+   # Public HTTPS URL of your backend server
    APP_URL="https://audio.yourdomain.com"
 
-   # Server port & mode
+   # Server port & production mode
    PORT=3000
    NODE_ENV="production"
 
@@ -34,116 +39,172 @@ Before compiling the app or building an Android APK locally, install:
    SPOTIFY_CLIENT_ID="your_spotify_client_id"
    SPOTIFY_CLIENT_SECRET="your_spotify_client_secret"
    ```
-   *(For local PC testing without a domain, set `APP_URL="http://localhost:3000"`.)*
+   *(For local computer testing before deploying, set `APP_URL="http://localhost:3000"`.)*
 
-3. Build and start the full-stack server:
+3. Build the web bundle and start the backend:
    ```bash
    npm run build
    npm start
    ```
-   If using Nginx, Caddy, or Cloudflare in front of port `3000`, preserve `X-Forwarded-Proto` and `Host` headers so secure cookies and OAuth callbacks work over HTTPS.
+   Deploy behind an HTTPS reverse proxy (Nginx, Caddy, or Cloudflare) forwarding to port `3000` with `X-Forwarded-Proto` and `Host` preserved.
 
 ---
 
-## 3. Spotify OAuth Configuration
+## 3. Spotify OAuth Setup
 
-1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and create or open your app (enable **Web API**).
-2. Open **Settings → Redirect URIs** and add your server callback URL (exact match, no trailing `/`):
+1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and select or create your app (enable **Web API**).
+2. Go to **Settings → Redirect URIs** and add your exact server callback URL (no trailing slash):
    - Production: `https://audio.yourdomain.com/auth/callback`
    - Local testing: `http://localhost:3000/auth/callback`
 3. Click **Add**, then scroll down and click **Save**.
-4. Open **User Management** and add the Spotify account email address(es) allowed to log in while the app is in Development Mode.
+4. Under **User Management**, add the Spotify account email addresses that will sign in while your app is in Development Mode (request Quota Extension in the dashboard before public Play Store launch).
 5. Add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to `.env` and restart the server.
 
 ---
 
-## 4. Build & Compile the Android APK
+## 4. Set Up the Capacitor Android Project
 
-Choose either **Option A (Bubblewrap TWA)** or **Option B (Capacitor)**. Both produce an installable `.apk` file.
+This repository includes `capacitor.config.json` pre-configured for `com.drivecast.audio` (`DriveCast Audio`).
 
-### Option A: Bubblewrap APK (Trusted Web Activity)
+### Choose How the Android App Connects to Your Backend
 
-Best when your server is deployed at an HTTPS domain (`https://audio.yourdomain.com`). It wraps the live PWA cleanly with full Spotify OAuth, YouTube search, and Podcast RSS support.
+- **Option A — Hosted Web Bundle via `server.url` (Recommended for seamless Spotify OAuth cookies):**
+  Edit `capacitor.config.json` and point `server.url` to your HTTPS backend:
+  ```json
+  {
+    "appId": "com.drivecast.audio",
+    "appName": "DriveCast Audio",
+    "webDir": "dist",
+    "server": {
+      "url": "https://audio.yourdomain.com",
+      "cleartext": false
+    },
+    "android": {
+      "backgroundColor": "#090B0E",
+      "allowMixedContent": false
+    }
+  }
+  ```
 
-1. Install Bubblewrap globally:
-   ```bash
-   npm install -g @bubblewrap/cli
-   ```
-2. Initialize the Android project from your live web manifest:
-   ```bash
-   bubblewrap init --manifest=https://audio.yourdomain.com/manifest.webmanifest
-   ```
-   Follow the prompts (set package ID e.g. `com.drivecast.audio`, app name `DriveCast Audio`, and create or point to an Android signing keystore).
-3. Build the APK:
-   ```bash
-   bubblewrap build
-   ```
-4. Install the generated **`app-release-signed.apk`** onto your Android phone (or via `adb install app-release-signed.apk`).
+- **Option B — Offline-Bundled UI (`dist/` inside the APK/AAB):**
+  Leave `server` out of `capacitor.config.json`, build with `VITE_API_BASE_URL` pointing to your backend:
+  ```bash
+  VITE_API_BASE_URL="https://audio.yourdomain.com" npm run build
+  ```
+  And in your server's `.env`, set:
+  ```env
+  ALLOWED_APP_ORIGINS="https://localhost,capacitor://localhost"
+  ```
 
----
-
-### Option B: Capacitor APK (Compiled from Source)
-
-Best if you want an Android Studio Gradle project directly inside this repo.
+### Generate the `android/` Gradle Project
 
 1. Build the frontend bundle:
    ```bash
-   npm install
    npm run build
    ```
-2. Install Capacitor and initialize Android:
+2. Install Capacitor dependencies and generate the native Android project:
    ```bash
    npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init "DriveCast Audio" "com.drivecast.audio" --web-dir dist
    npx cap add android
-   ```
-3. *(Recommended)* Point Capacitor to your self-hosted backend (`server.ts`) so Spotify OAuth, YouTube search, and Podcast RSS work inside the APK. Open `capacitor.config.ts` and add:
-   ```ts
-   const config = {
-     appId: 'com.drivecast.audio',
-     appName: 'DriveCast Audio',
-     webDir: 'dist',
-     server: {
-       url: 'https://audio.yourdomain.com',
-       cleartext: false,
-     },
-   };
-   ```
-4. Sync web assets & config into the Android project:
-   ```bash
    npx cap sync android
    ```
-5. Compile a **Debug APK** (ready to test immediately on your phone):
-   ```bash
-   cd android
-   ./gradlew assembleDebug
-   ```
-   *(On Windows Command Prompt/PowerShell, run `gradlew.bat assembleDebug`.)*
 
-   Your compiled APK is located at:
-   ```
-   android/app/build/outputs/apk/debug/app-debug.apk
-   ```
+### Configure Android Permissions & Launcher Icon
 
-6. *(Optional)* Compile a **Signed Release APK** for distribution:
-   - Generate a keystore once (if you do not have one):
-     ```bash
-     keytool -genkey -v -keystore drivecast-release.keystore -alias drivecast -keyalg RSA -keysize 2048 -validity 10000
-     ```
-   - Or open the `android/` folder in **Android Studio** → **Build → Generate Signed Bundle / APK → APK**, select your keystore, and build **`release`**.
-   - Signed output path:
-     ```
-     android/app/build/outputs/apk/release/app-release.apk
-     ```
+1. Open `android/app/src/main/AndroidManifest.xml` and verify these permissions inside `<manifest>`:
+   ```xml
+   <uses-permission android:name="android.permission.INTERNET" />
+   <uses-permission android:name="android.permission.RECORD_AUDIO" />
+   <uses-permission android:name="android.permission.WAKE_LOCK" />
+   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+   ```
+2. Check `android/variables.gradle` and ensure `compileSdkVersion` and `targetSdkVersion` are **`34` or `35`** (required by Google Play Store).
+3. Set your launcher icon in Android Studio: open `android/` in Android Studio → right-click **`app` → New → Image Asset**, select `public/pwa-512x512.png` as the foreground/source image with background color `#090B0E`, and generate adaptive `ic_launcher` icons.
 
 ---
 
-## 5. Install on Your Android Phone & Recommended Settings
+## 5. Compile APK (Testing) & Signed AAB (Google Play Store)
 
-- **Sideload APK:** Copy `app-debug.apk` or `app-release.apk` to your phone and open it (enable *Install unknown apps* if prompted), or connect via USB with USB Debugging enabled and run:
-  ```bash
-  adb install android/app/build/outputs/apk/debug/app-debug.apk
-  ```
-- **Background Playback (Battery):** In Android **Settings → Apps → DriveCast Audio → Battery**, select **Unrestricted** so playback and lock-screen/steering-wheel controls continue cleanly with the screen turned off.
-- **Voice Search:** Grant **Microphone** permission when prompted for hands-free YouTube audiobook voice search.
-- **Offline Storage Quota:** Configure your storage cap (`250 MB`–`2 GB`) and **Auto-evict unpinned** preferences inside the app's **Vault** tab.
+### Build a Debug APK for Device / USB Testing
+
+```bash
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+*(On Windows PowerShell/CMD, use `gradlew.bat assembleDebug`.)*
+
+Output APK:
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+Install directly over USB Debugging:
+```bash
+adb install android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+### Generate an Upload Keystore (First Time Only)
+
+```bash
+keytool -genkeypair -v \
+  -keystore drivecast-upload.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias drivecast-upload
+```
+Keep `drivecast-upload.jks` and its passwords backed up securely—never commit them to Git.
+
+### Configure Release Signing (`android/app/build.gradle`)
+
+Add a `signingConfigs` block inside `android { ... }` in `android/app/build.gradle`:
+```gradle
+signingConfigs {
+    release {
+        storeFile file("../../drivecast-upload.jks")
+        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias "drivecast-upload"
+        keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+    }
+}
+buildTypes {
+    release {
+        signingConfig signingConfigs.release
+        minifyEnabled true
+        shrinkResources true
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+}
+```
+Before each Play Store release, increment `versionCode` (integer) and `versionName` (e.g., `"1.0.1"`) inside `defaultConfig` in `android/app/build.gradle`.
+
+### Build the Play Store `.aab` (Android App Bundle) & Release `.apk`
+
+```bash
+npm run build
+npx cap sync android
+cd android
+ANDROID_KEYSTORE_PASSWORD="your_store_password" \
+ANDROID_KEY_PASSWORD="your_key_password" \
+./gradlew bundleRelease
+```
+
+- **Google Play Store bundle (`.aab`):**
+  `android/app/build/outputs/bundle/release/app-release.aab`
+- **Direct release `.apk` (optional, run `./gradlew assembleRelease`):**
+  `android/app/build/outputs/apk/release/app-release.apk`
+
+*(Alternatively, open `android/` in **Android Studio → Build → Generate Signed Bundle / APK**, choose **Android App Bundle**, pick `drivecast-upload.jks`, and export the release `.aab`.)*
+
+---
+
+## 6. Google Play Console Publishing Checklist
+
+1. **Create App:** In [Google Play Console](https://play.google.com/console), create **DriveCast Audio** (`com.drivecast.audio`) and enroll in **Play App Signing** (recommended default).
+2. **Upload `.aab`:** Start an **Internal Testing** or **Closed Testing** track first, upload `app-release.aab`, and verify Spotify OAuth, Voice Search, offline Vault downloads, and lock-screen controls on a real Android phone.
+3. **Target API & Permissions:** Ensure `targetSdkVersion` matches current Play requirements (API 34/35) and explain `RECORD_AUDIO` (hands-free voice search) and media playback controls if prompted.
+4. **Data Safety & Privacy Policy:** Host a Privacy Policy URL covering:
+   - Microphone audio used locally for speech-to-text search (not stored on your server).
+   - Spotify OAuth profile/playlist access (only when the user links Spotify).
+   - Local on-device IndexedDB audio storage.
+5. **Store Listing Assets:** Upload app icon (`512×512`), feature graphic (`1024×500`), and phone screenshots showcasing Library, Sources, Spotify, and Drive Mode.
+6. **Production Rollout:** Once testing passes and Spotify Quota Extension (if needed for public users) is approved, promote the release to **Production**.

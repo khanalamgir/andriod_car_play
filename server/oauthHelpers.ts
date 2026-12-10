@@ -44,10 +44,27 @@ export function getExpectedOrigin(): string {
   return new URL(getAppUrl()).origin;
 }
 
+export function getAllowedAppOrigins(): string[] {
+  const raw = process.env['ALLOWED_APP_ORIGINS'] || '';
+  return raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .flatMap((entry) => {
+      try {
+        return [new URL(entry).origin];
+      } catch {
+        return [];
+      }
+    });
+}
+
 export function isAllowedRequestOrigin(originHeader: string | undefined): boolean {
   if (!originHeader) return false;
   try {
-    return new URL(originHeader).origin === getExpectedOrigin();
+    const parsedOrigin = new URL(originHeader).origin;
+    if (parsedOrigin === getExpectedOrigin()) return true;
+    return getAllowedAppOrigins().includes(parsedOrigin);
   } catch {
     return false;
   }

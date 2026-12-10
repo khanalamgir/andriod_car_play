@@ -246,7 +246,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onClick={onOpenSources}
             className="inline-flex min-h-[44px] items-center rounded-full bg-[#1ED760] px-6 text-xs font-semibold text-[#090B0E] hover:bg-[#3BE477] transition-colors cursor-pointer"
           >
-            Add Audio
+            Open Library
           </button>
         </div>
       ) : (

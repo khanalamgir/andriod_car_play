@@ -5,6 +5,10 @@ import {
   Plus,
   Loader2,
   AlertCircle,
+  Radio,
+  Music,
+  Headphones,
+  ChevronRight,
 } from 'lucide-react';
 import type {
   PodcastEpisodeDraft,
@@ -12,6 +16,7 @@ import type {
   SpotifyPlaylistTrack,
   YouTubeSearchResult,
 } from '../types/media';
+import { apiUrl } from '../utils/apiUrl';
 import { formatBytes, formatDuration } from '../utils/format';
 import { YouTubeVoiceSearch } from './YouTubeVoiceSearch';
 import { SpotifyPanel } from './SpotifyPanel';
@@ -30,12 +35,46 @@ interface SourcesViewProps {
   ) => Promise<void>;
 }
 
-type SourceTab = 'youtube' | 'spotify' | 'podcasts' | 'files';
+type SourceTab = 'podcasts' | 'spotify' | 'youtube' | 'files';
 
-const CURATED_FEEDS = [
-  { label: 'NPR News Now', url: 'https://feeds.npr.org/500005/podcast.xml' },
-  { label: 'Syntax.fm', url: 'https://feed.syntax.fm/' },
-  { label: 'NASA Curious Universe', url: 'https://www.nasa.gov/feeds/podcasts/curious-universe' },
+interface SuggestedPodcast {
+  title: string;
+  meta: string;
+  url: string;
+  accent: string;
+}
+
+const TOP_SUGGESTED_PODCASTS: SuggestedPodcast[] = [
+  {
+    title: 'NPR News Now',
+    meta: 'News · Hourly',
+    url: 'https://feeds.npr.org/500005/podcast.xml',
+    accent: 'text-[#33CCFF]',
+  },
+  {
+    title: "NASA's Curious Universe",
+    meta: 'Science · Space',
+    url: 'https://www.nasa.gov/feeds/podcasts/curious-universe',
+    accent: 'text-[#1ED760]',
+  },
+  {
+    title: 'BBC Global News',
+    meta: 'World · Daily',
+    url: 'https://podcasts.files.bbci.co.uk/p02nq0gn.rss',
+    accent: 'text-amber-300',
+  },
+  {
+    title: 'NPR Planet Money',
+    meta: 'Economics · Stories',
+    url: 'https://feeds.npr.org/510289/podcast.xml',
+    accent: 'text-[#1ED760]',
+  },
+  {
+    title: 'Darknet Diaries',
+    meta: 'Tech · Cybersecurity',
+    url: 'https://podcast.darknetdiaries.com',
+    accent: 'text-[#33CCFF]',
+  },
 ];
 
 export const SourcesView: React.FC<SourcesViewProps> = ({
@@ -47,9 +86,10 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
   onSelectYouTubeResult,
   onAddSpotifyTracks,
 }) => {
-  const [tab, setTab] = useState<SourceTab>('youtube');
+  const [tab, setTab] = useState<SourceTab>('podcasts');
 
   const [rssUrl, setRssUrl] = useState('');
+  const [activeFeedUrl, setActiveFeedUrl] = useState<string | null>(null);
   const [rssLoading, setRssLoading] = useState(false);
   const [rssError, setRssError] = useState<string | null>(null);
   const [feedData, setFeedData] = useState<PodcastFeedResponse | null>(null);
@@ -65,11 +105,12 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
     const cleanUrl = (targetUrl ?? rssUrl).trim();
     if (!cleanUrl) return;
     setRssUrl(cleanUrl);
+    setActiveFeedUrl(cleanUrl);
     setRssLoading(true);
     setRssError(null);
 
     try {
-      const res = await fetch('/api/rss/parse', {
+      const res = await fetch(apiUrl('/api/rss/parse'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: cleanUrl }),
@@ -105,45 +146,236 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
     setYtLoading(false);
   };
 
+  const sourceTiles: {
+    id: SourceTab;
+    label: string;
+    subtitle: string;
+    Icon: React.ComponentType<{ className?: string }>;
+    accentText: string;
+    accentBar: string;
+  }[] = [
+    {
+      id: 'podcasts',
+      label: 'Podcasts',
+      subtitle: 'Top shows & RSS feeds',
+      Icon: Radio,
+      accentText: 'text-[#1ED760]',
+      accentBar: 'ring-1 ring-[#1ED760]/60 bg-[#232830]',
+    },
+    {
+      id: 'spotify',
+      label: 'Spotify',
+      subtitle: 'Connect your playlists',
+      Icon: Music,
+      accentText: 'text-[#1ED760]',
+      accentBar: 'ring-1 ring-[#1ED760]/60 bg-[#232830]',
+    },
+    {
+      id: 'youtube',
+      label: 'YouTube',
+      subtitle: 'Voice search & links',
+      Icon: Headphones,
+      accentText: 'text-[#33CCFF]',
+      accentBar: 'ring-1 ring-[#33CCFF]/60 bg-[#232830]',
+    },
+    {
+      id: 'files',
+      label: 'Local Files',
+      subtitle: 'MP3, M4A & audio files',
+      Icon: Upload,
+      accentText: 'text-white',
+      accentBar: 'ring-1 ring-white/40 bg-[#232830]',
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Add Audio</h1>
-          <p className="mt-1 text-xs text-zinc-400">
-            Search YouTube, connect Spotify playlists, download podcasts, or upload files.
-          </p>
-        </div>
-
-        {/* Spotify Pill Source Switcher */}
-        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
-          {[
-            { id: 'youtube' as SourceTab, label: 'YouTube' },
-            { id: 'spotify' as SourceTab, label: 'Spotify' },
-            { id: 'podcasts' as SourceTab, label: 'Podcasts' },
-            { id: 'files' as SourceTab, label: 'Local Files' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === item.id
-                  ? item.id === 'spotify'
-                    ? 'bg-[#1ED760] text-[#090B0E]'
-                    : item.id === 'youtube'
-                      ? 'bg-[#33CCFF] text-[#090B0E]'
-                      : 'bg-white text-[#090B0E]'
-                  : 'bg-[#181B20] text-zinc-300 hover:bg-[#23272F] hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      {/* Consistent Home-Style Hero Header */}
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
+          Library
+        </h1>
+        <p className="mt-1 text-xs text-zinc-400">
+          Podcasts, Spotify playlists, YouTube audio, and local files
+        </p>
       </div>
 
-      {/* Spotify Playlists Tab */}
+      {/* Spotify-Style Quick-Select Grid (Consistent with Home Quick-Play Tiles) */}
+      <section aria-label="Audio sources" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {sourceTiles.map(({ id, label, subtitle, Icon, accentText, accentBar }) => {
+          const active = tab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`flex items-center gap-3 rounded-lg overflow-hidden pr-3 text-left transition-colors cursor-pointer min-h-[60px] ${
+                active ? accentBar : 'bg-[#181B20] hover:bg-[#21252C]'
+              }`}
+            >
+              <div
+                className={`w-[56px] sm:w-[60px] h-[60px] shrink-0 flex items-center justify-center ${
+                  active ? 'bg-[#14171B]' : 'bg-[#1F242B]'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? accentText : 'text-zinc-400'}`} />
+              </div>
+              <div className="min-w-0 flex-1 py-1">
+                <p
+                  className={`text-sm font-semibold truncate ${
+                    active ? accentText : 'text-white'
+                  }`}
+                >
+                  {label}
+                </p>
+                <p className="text-xs text-zinc-400 truncate mt-0.5">{subtitle}</p>
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Option 1: Podcasts + Top 5 Suggested Shows */}
+      {tab === 'podcasts' && (
+        <div className="space-y-6">
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold text-white">Top Suggested Podcasts</h2>
+              <span className="text-xs text-zinc-400">Tap a show to browse episodes</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {TOP_SUGGESTED_PODCASTS.map((podcast) => {
+                const isSelected = activeFeedUrl === podcast.url;
+                const isLoadingThis = rssLoading && isSelected;
+                return (
+                  <button
+                    key={podcast.url}
+                    type="button"
+                    disabled={!isOnline || rssLoading}
+                    onClick={() => void handleParseFeed(podcast.url)}
+                    className={`group flex items-center gap-3 rounded-lg overflow-hidden pr-3 text-left transition-colors cursor-pointer min-h-[60px] disabled:opacity-50 ${
+                      isSelected
+                        ? 'bg-[#232830] ring-1 ring-[#1ED760]/50'
+                        : 'bg-[#181B20] hover:bg-[#21252C]'
+                    }`}
+                  >
+                    <div className="w-[56px] h-[60px] bg-[#14171B] shrink-0 flex items-center justify-center">
+                      {isLoadingThis ? (
+                        <Loader2 className="w-5 h-5 animate-spin text-[#1ED760]" />
+                      ) : (
+                        <Radio className={`w-5 h-5 ${podcast.accent}`} />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 py-1">
+                      <p
+                        className={`text-sm font-semibold truncate ${
+                          isSelected ? 'text-[#1ED760]' : 'text-white'
+                        }`}
+                      >
+                        {podcast.title}
+                      </p>
+                      <p className="text-xs text-zinc-400 truncate mt-0.5">{podcast.meta}</p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-white shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
+            <div>
+              <h2 className="text-base font-semibold text-white">Custom RSS Feed</h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Paste any podcast RSS XML link to queue episodes or save them for offline driving
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleParseFeed();
+              }}
+              className="flex flex-col sm:flex-row gap-2.5"
+            >
+              <input
+                type="url"
+                value={rssUrl}
+                onChange={(e) => setRssUrl(e.target.value)}
+                placeholder="https://example.com/podcast/feed.xml"
+                aria-label="Podcast RSS feed URL"
+                disabled={!isOnline}
+                className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#1C2026] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={rssLoading || !rssUrl.trim() || !isOnline}
+                className="min-h-[44px] px-6 rounded-full bg-[#1ED760] text-[#090B0E] font-semibold text-xs hover:bg-[#3BE477] transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
+              >
+                {rssLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                {rssLoading ? 'Loading...' : 'Load Feed'}
+              </button>
+            </form>
+
+            {rssError && (
+              <p className="text-xs text-rose-300 flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {rssError}
+              </p>
+            )}
+
+            {feedData && (
+              <div className="space-y-3 pt-2">
+                <p className="text-sm font-medium text-white">
+                  {feedData.showTitle}{' '}
+                  <span className="text-xs font-normal text-zinc-400">
+                    · {feedData.episodes.length} episodes
+                  </span>
+                </p>
+
+                <div className="divide-y divide-white/[0.06] max-h-[420px] overflow-y-auto">
+                  {feedData.episodes.map((ep) => (
+                    <div
+                      key={ep.id}
+                      className="py-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-white truncate">{ep.title}</p>
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          {ep.publishedAt}
+                          {ep.durationSeconds > 0 && ` · ${formatDuration(ep.durationSeconds)}`}
+                          {ep.byteLengthEstimate > 0 && ` · ${formatBytes(ep.byteLengthEstimate)}`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void onAddPodcastEpisode(ep, false)}
+                          className="min-h-[36px] px-4 rounded-full border border-white/15 text-xs text-zinc-200 hover:border-white/40 cursor-pointer"
+                        >
+                          Queue
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onAddPodcastEpisode(ep, true)}
+                          className="min-h-[36px] flex items-center gap-1.5 px-4 rounded-full bg-[#1ED760] text-[#090B0E] text-xs font-semibold hover:bg-[#3BE477] cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          Offline
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Option 2: Spotify Playlists */}
       {tab === 'spotify' && (
         <SpotifyPanel
           isOnline={isOnline}
@@ -151,7 +383,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
         />
       )}
 
-      {/* Tab 1: YouTube Search & Paste Link */}
+      {/* Option 3: YouTube Search & Paste Link */}
       {tab === 'youtube' && (
         <div className="space-y-6">
           <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-4">
@@ -200,113 +432,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
         </div>
       )}
 
-      {/* Tab 2: Podcast RSS */}
-      {tab === 'podcasts' && (
-        <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
-          <div>
-            <h2 className="text-base font-semibold text-white">Podcast RSS Feeds</h2>
-            <p className="text-xs text-zinc-400 mt-0.5">
-              Download episodes straight into your Offline Vault
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {CURATED_FEEDS.map((feed) => (
-              <button
-                key={feed.url}
-                type="button"
-                disabled={!isOnline || rssLoading}
-                onClick={() => void handleParseFeed(feed.url)}
-                className="min-h-[36px] rounded-full border border-white/[0.08] bg-[#1C2026] px-4 text-xs text-zinc-200 hover:border-white/30 hover:text-white transition-colors disabled:opacity-45 cursor-pointer"
-              >
-                {feed.label}
-              </button>
-            ))}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleParseFeed();
-            }}
-            className="flex flex-col sm:flex-row gap-2.5"
-          >
-            <input
-              type="url"
-              value={rssUrl}
-              onChange={(e) => setRssUrl(e.target.value)}
-              placeholder="https://example.com/podcast/feed.xml"
-              aria-label="Podcast RSS feed URL"
-              disabled={!isOnline}
-              className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#1C2026] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] disabled:opacity-50"
-            />
-            <button
-              type="submit"
-              disabled={rssLoading || !rssUrl.trim() || !isOnline}
-              className="min-h-[44px] px-6 rounded-full bg-[#1ED760] text-[#090B0E] font-semibold text-xs hover:bg-[#3BE477] transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
-            >
-              {rssLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {rssLoading ? 'Loading...' : 'Load Feed'}
-            </button>
-          </form>
-
-          {rssError && (
-            <p className="text-xs text-rose-300 flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              {rssError}
-            </p>
-          )}
-
-          {feedData && (
-            <div className="space-y-3 pt-2">
-              <p className="text-sm font-medium text-white">
-                {feedData.showTitle}{' '}
-                <span className="text-xs font-normal text-zinc-400">
-                  · {feedData.episodes.length} episodes
-                </span>
-              </p>
-
-              <div className="divide-y divide-white/[0.06] max-h-[380px] overflow-y-auto">
-                {feedData.episodes.map((ep) => (
-                  <div
-                    key={ep.id}
-                    className="py-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-white truncate">{ep.title}</p>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        {ep.publishedAt}
-                        {ep.durationSeconds > 0 && ` · ${formatDuration(ep.durationSeconds)}`}
-                        {ep.byteLengthEstimate > 0 && ` · ${formatBytes(ep.byteLengthEstimate)}`}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => void onAddPodcastEpisode(ep, false)}
-                        className="min-h-[36px] px-4 rounded-full border border-white/15 text-xs text-zinc-200 hover:border-white/40 cursor-pointer"
-                      >
-                        Queue
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void onAddPodcastEpisode(ep, true)}
-                        className="min-h-[36px] flex items-center gap-1.5 px-4 rounded-full bg-[#1ED760] text-[#090B0E] text-xs font-semibold hover:bg-[#3BE477] cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Offline
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Tab 3: Local Audio Uploads */}
+      {/* Option 4: Local Audio Uploads */}
       {tab === 'files' && (
         <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-4">
           <div>

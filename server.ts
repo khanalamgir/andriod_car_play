@@ -14,6 +14,7 @@ import {
   consumeOAuthState,
   createOAuthState,
   deleteSpotifySession,
+  getAllowedAppOrigins,
   getAppUrl,
   getRedirectUri,
   getSpotifySession,
@@ -27,7 +28,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env['PORT']) || 3000;
-const MAX_RSS_BYTES = 2 * 1024 * 1024; // 2 MB max XML feed
+const MAX_RSS_BYTES = 12 * 1024 * 1024; // 12 MB max XML feed
 const MAX_AUDIO_BYTES = 150 * 1024 * 1024; // 150 MB max single audio download
 const FETCH_TIMEOUT_MS = 12_000;
 const AUDIO_IDLE_TIMEOUT_MS = 20_000;
@@ -351,17 +352,33 @@ async function startServer() {
     next();
   });
 
-  // Origin check for /api mutations
+  // Origin & CORS check for /api requests (supports same-origin and explicitly allowlisted Android WebView origins)
+  const extraAllowedOrigins = new Set(getAllowedAppOrigins());
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
       try {
-        const originHost = new URL(origin).host;
+        const parsedOrigin = new URL(origin);
+        const originHost = parsedOrigin.host;
         const reqHost = (req.headers['x-forwarded-host'] as string) || req.headers.host || '';
         const appUrlHost = process.env.APP_URL ? new URL(process.env.APP_URL).host : '';
-        if (originHost !== reqHost && originHost !== appUrlHost) {
+        const isExtraAllowed = extraAllowedOrigins.has(parsedOrigin.origin);
+
+        if (originHost !== reqHost && originHost !== appUrlHost && !isExtraAllowed) {
           res.status(403).json({ error: 'Cross-origin API requests are not permitted.' });
           return;
+        }
+
+        if (isExtraAllowed) {
+          res.setHeader('Access-Control-Allow-Origin', parsedOrigin.origin);
+          res.setHeader('Vary', 'Origin');
+          res.setHeader('Access-Control-Allow-Credentials', 'true');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          if (req.method === 'OPTIONS') {
+            res.status(204).end();
+            return;
+          }
         }
       } catch {
         res.status(403).json({ error: 'Invalid request origin.' });
@@ -848,7 +865,7 @@ async function startServer() {
 
       const contentLength = Number.parseInt(response.headers.get('content-length') || '0', 10);
       if (contentLength > MAX_RSS_BYTES) {
-        res.status(413).json({ error: 'Podcast feed exceeds the 2 MB safety limit.' });
+        res.status(413).json({ error: 'Podcast feed exceeds the 12 MB safety limit.' });
         return;
       }
 
@@ -866,7 +883,7 @@ async function startServer() {
         totalBytes += value.byteLength;
         if (totalBytes > MAX_RSS_BYTES) {
           await reader.cancel();
-          res.status(413).json({ error: 'Podcast feed exceeds the 2 MB safety limit.' });
+          res.status(413).json({ error: 'Podcast feed exceeds the 12 MB safety limit.' });
           return;
         }
         chunks.push(value);
