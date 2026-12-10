@@ -54,9 +54,9 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-white tracking-tight">Android Auto</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Simulated dashboard display · {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x ·{' '}
+          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Android Auto</h1>
+          <p className="mt-1 text-xs text-zinc-400">
+            Widescreen head-unit view · {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x ·{' '}
             {isOnline ? 'Online' : 'Offline Vault'}
           </p>
         </div>
@@ -64,24 +64,24 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
         <button
           type="button"
           onClick={() => setShowInspector((v) => !v)}
-          className="min-h-[40px] px-4 rounded-xl border border-slate-800 bg-[#111927] text-xs font-medium text-slate-300 hover:text-white transition-colors self-start sm:self-auto cursor-pointer"
+          className="min-h-[40px] px-4 rounded-full border border-white/15 bg-[#181B20] text-xs font-medium text-zinc-200 hover:text-white transition-colors self-start sm:self-auto cursor-pointer"
         >
           {showInspector ? 'Hide Steering-Wheel Tester' : 'Steering-Wheel & Lock-Screen Tester'}
         </button>
       </div>
 
-      {/* Widescreen Head-Unit Display */}
-      <div className="rounded-3xl border border-slate-800 bg-[#060910] overflow-hidden flex flex-col md:flex-row min-h-[400px]">
-        {/* Left Infotainment Dock */}
-        <aside className="flex md:flex-col items-center justify-between gap-3 bg-[#090E18] border-b md:border-b-0 md:border-r border-slate-800/80 px-4 py-3 md:py-5 md:w-20 shrink-0">
-          <div className="flex md:flex-col items-center gap-2.5">
+      {/* Widescreen Head-Unit Display (Waze Dock + Spotify Playback Card) */}
+      <div className="rounded-3xl border border-white/10 bg-[#0B0D10] overflow-hidden flex flex-col md:flex-row min-h-[420px] shadow-2xl">
+        {/* Waze-Inspired Infotainment Dock */}
+        <aside className="flex md:flex-col items-center justify-between gap-3 bg-[#121418] border-b md:border-b-0 md:border-r border-white/[0.06] px-4 py-3 md:py-5 md:w-20 shrink-0">
+          <div className="flex md:flex-col items-center gap-3">
             <button
               type="button"
               onClick={() => setDashTab('now-playing')}
-              className={`min-h-[50px] min-w-[50px] rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`min-h-[52px] min-w-[52px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 dashTab === 'now-playing'
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'bg-[#111927] text-slate-400 hover:text-white'
+                  ? 'bg-[#1ED760] text-[#090B0E]'
+                  : 'bg-[#1C2026] text-zinc-400 hover:text-white'
               }`}
               title="Now Playing"
               aria-label="Android Auto Now Playing"
@@ -92,10 +92,10 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
             <button
               type="button"
               onClick={() => setDashTab('browse')}
-              className={`min-h-[50px] min-w-[50px] rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`min-h-[52px] min-w-[52px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
                 dashTab === 'browse'
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'bg-[#111927] text-slate-400 hover:text-white'
+                  ? 'bg-white text-[#090B0E]'
+                  : 'bg-[#1C2026] text-zinc-400 hover:text-white'
               }`}
               title="Queue"
               aria-label="Android Auto Queue"
@@ -107,10 +107,10 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
           <button
             type="button"
             onClick={() => setDashTab('search')}
-            className={`min-h-[50px] min-w-[50px] rounded-2xl flex items-center justify-center transition-colors cursor-pointer ${
+            className={`min-h-[52px] min-w-[52px] rounded-full flex items-center justify-center transition-colors cursor-pointer ${
               dashTab === 'search'
-                ? 'bg-cyan-500 text-slate-950'
-                : 'bg-[#111927] text-cyan-400 hover:bg-[#182336]'
+                ? 'bg-[#33CCFF] text-[#090B0E]'
+                : 'bg-[#1C2026] text-[#33CCFF] hover:bg-[#252A32]'
             }`}
             title="Voice Search YouTube"
             aria-label="Android Auto Voice Search YouTube"
@@ -119,7 +119,7 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
           </button>
         </aside>
 
-        {/* Main Screen Content */}
+        {/* Main Head-Unit Canvas */}
         <div className="flex-1 flex flex-col justify-between p-6 sm:p-8">
           {dashTab === 'now-playing' ? (
             activeTrack ? (
@@ -132,20 +132,20 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                     className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl shrink-0"
                   />
                   <div className="min-w-0 text-center sm:text-left space-y-2 flex-1">
-                    <p className="text-xs font-medium text-cyan-400">
+                    <p className="text-xs font-semibold text-[#1ED760]">
                       {formatSourceLabel(activeTrack.sourceType)} ·{' '}
                       {activeTrack.hasLocalAudioBlob ? 'Offline' : 'Audio Stream'}
                     </p>
-                    <h2 className="text-xl sm:text-2xl font-semibold text-white leading-snug line-clamp-2">
+                    <h2 className="text-xl sm:text-2xl font-bold text-white leading-snug line-clamp-2">
                       {activeTrack.title}
                     </h2>
-                    <p className="text-sm text-slate-400 truncate">{activeTrack.creator}</p>
+                    <p className="text-sm text-zinc-400 truncate">{activeTrack.creator}</p>
 
                     <div className="pt-3 space-y-1.5">
-                      <div className="h-2 w-full rounded-full bg-[#131C2B] overflow-hidden">
-                        <div className="h-full bg-cyan-400" style={{ width: `${progressPct}%` }} />
+                      <div className="h-2 w-full rounded-full bg-[#22262E] overflow-hidden">
+                        <div className="h-full bg-[#1ED760] rounded-full" style={{ width: `${progressPct}%` }} />
                       </div>
-                      <div className="flex justify-between text-xs font-mono text-slate-400">
+                      <div className="flex justify-between text-xs font-mono text-zinc-400">
                         <span>{formatDuration(currentTime)}</span>
                         <span>{formatDuration(duration)}</span>
                       </div>
@@ -157,15 +157,15 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                   <button
                     type="button"
                     onClick={() => onSimulateMediaAction('seekback')}
-                    className="min-h-[58px] rounded-2xl bg-[#111927] flex items-center justify-center gap-1 text-xs font-mono text-slate-300 hover:text-white cursor-pointer"
+                    className="min-h-[60px] rounded-2xl bg-[#181B20] flex items-center justify-center gap-1 text-xs font-mono text-zinc-200 hover:bg-[#22262E] cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4 text-cyan-400" />
+                    <RotateCcw className="w-4 h-4 text-[#33CCFF]" />
                     15
                   </button>
                   <button
                     type="button"
                     onClick={() => onSimulateMediaAction('prev')}
-                    className="min-h-[58px] rounded-2xl bg-[#111927] flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
+                    className="min-h-[60px] rounded-2xl bg-[#181B20] flex items-center justify-center text-white hover:bg-[#22262E] cursor-pointer"
                     aria-label="Auto Previous"
                   >
                     <SkipBack className="w-6 h-6" />
@@ -173,19 +173,19 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                   <button
                     type="button"
                     onClick={() => onSimulateMediaAction('playpause')}
-                    className="min-h-[58px] rounded-2xl bg-cyan-500 text-slate-950 flex items-center justify-center hover:bg-cyan-400 cursor-pointer"
+                    className="min-h-[60px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center hover:bg-[#3BE477] cursor-pointer"
                     aria-label="Auto Play or Pause"
                   >
                     {isPlaying ? (
-                      <Pause className="w-7 h-7 fill-slate-950" />
+                      <Pause className="w-7 h-7 fill-[#090B0E]" />
                     ) : (
-                      <Play className="w-7 h-7 fill-slate-950 ml-0.5" />
+                      <Play className="w-7 h-7 fill-[#090B0E] ml-0.5" />
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => onSimulateMediaAction('next')}
-                    className="min-h-[58px] rounded-2xl bg-[#111927] flex items-center justify-center text-slate-200 hover:text-white cursor-pointer"
+                    className="min-h-[60px] rounded-2xl bg-[#181B20] flex items-center justify-center text-white hover:bg-[#22262E] cursor-pointer"
                     aria-label="Auto Next"
                   >
                     <SkipForward className="w-6 h-6" />
@@ -193,20 +193,20 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                   <button
                     type="button"
                     onClick={() => onSimulateMediaAction('seekfwd')}
-                    className="min-h-[58px] rounded-2xl bg-[#111927] flex items-center justify-center gap-1 text-xs font-mono text-slate-300 hover:text-white cursor-pointer"
+                    className="min-h-[60px] rounded-2xl bg-[#181B20] flex items-center justify-center gap-1 text-xs font-mono text-zinc-200 hover:bg-[#22262E] cursor-pointer"
                   >
                     15
-                    <RotateCw className="w-4 h-4 text-cyan-400" />
+                    <RotateCw className="w-4 h-4 text-[#33CCFF]" />
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex items-center justify-center text-sm text-slate-400">
+              <div className="flex-1 flex items-center justify-center text-sm text-zinc-400">
                 Select a track from Queue or Voice Search to play.
               </div>
             )
           ) : dashTab === 'browse' ? (
-            <div className="flex-1 divide-y divide-slate-800/60 max-h-[340px] overflow-y-auto">
+            <div className="flex-1 divide-y divide-white/[0.06] max-h-[340px] overflow-y-auto">
               {playableTracks.map((t) => {
                 const selected = t.id === activeTrack?.id;
                 return (
@@ -217,21 +217,21 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                       onSelectTrack(t);
                       setDashTab('now-playing');
                     }}
-                    className={`w-full min-h-[64px] px-3 py-2.5 flex items-center gap-4 text-left transition-colors cursor-pointer ${
-                      selected ? 'bg-cyan-500/10' : 'hover:bg-[#111927]'
+                    className={`w-full min-h-[64px] px-3 py-2.5 rounded-xl flex items-center gap-4 text-left transition-colors cursor-pointer ${
+                      selected ? 'bg-[#1C2026]' : 'hover:bg-[#181B20]'
                     }`}
                   >
                     <CoverArt
                       src={t.artworkUrl}
                       alt={t.title}
                       sourceType={t.sourceType}
-                      className="w-11 h-11 rounded-xl shrink-0"
+                      className="w-11 h-11 rounded-lg shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold truncate ${selected ? 'text-cyan-300' : 'text-white'}`}>
+                      <p className={`text-sm font-semibold truncate ${selected ? 'text-[#1ED760]' : 'text-white'}`}>
                         {t.title}
                       </p>
-                      <p className="text-xs text-slate-400 truncate">{t.creator}</p>
+                      <p className="text-xs text-zinc-400 truncate">{t.creator}</p>
                     </div>
                   </button>
                 );
@@ -256,45 +256,45 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
       {/* Collapsible Steering-Wheel & Lock-Screen Tester */}
       {showInspector && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-slate-800/80 bg-[#111927] p-5 space-y-4">
+          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-5 space-y-4">
             <h2 className="text-sm font-semibold text-white">Steering-Wheel Key Tester</h2>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('prev')}
-                className="min-h-[42px] px-3.5 rounded-xl bg-[#0B111C] text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
               >
                 Prev
               </button>
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('playpause')}
-                className="min-h-[42px] px-4 rounded-xl bg-cyan-500 text-xs font-semibold text-slate-950 hover:bg-cyan-400 cursor-pointer"
+                className="min-h-[42px] px-5 rounded-full bg-[#1ED760] text-xs font-semibold text-[#090B0E] hover:bg-[#3BE477] cursor-pointer"
               >
                 Play / Pause
               </button>
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('next')}
-                className="min-h-[42px] px-3.5 rounded-xl bg-[#0B111C] text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
               >
                 Next
               </button>
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('seekfwd')}
-                className="min-h-[42px] px-3.5 rounded-xl bg-[#0B111C] text-xs font-medium text-slate-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
               >
                 +15s
               </button>
             </div>
 
             {mediaEvents.length > 0 && (
-              <div className="space-y-1 text-xs text-slate-400 max-h-28 overflow-y-auto pt-2 border-t border-slate-800/70">
+              <div className="space-y-1 text-xs text-zinc-400 max-h-28 overflow-y-auto pt-2 border-t border-white/[0.06]">
                 {mediaEvents.slice(0, 5).map((ev) => (
                   <div key={ev.id} className="flex justify-between gap-2">
                     <span className="truncate">
-                      <span className="font-mono text-cyan-400">{ev.action}</span> · {ev.detail}
+                      <span className="font-mono text-[#33CCFF]">{ev.action}</span> · {ev.detail}
                     </span>
                     <span className="font-mono shrink-0">
                       {new Date(ev.timestamp).toLocaleTimeString([], {
@@ -309,7 +309,7 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
             )}
           </section>
 
-          <section className="rounded-2xl border border-slate-800/80 bg-[#111927] p-5 space-y-4">
+          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-5 space-y-4">
             <h2 className="text-sm font-semibold text-white">Lock-Screen Notification Preview</h2>
             {activeTrack ? (
               <div className="flex items-center gap-4">
@@ -321,13 +321,13 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-white truncate">{activeTrack.title}</p>
-                  <p className="text-xs text-slate-400 truncate mt-0.5">
+                  <p className="text-xs text-zinc-400 truncate mt-0.5">
                     {activeTrack.creator} · {isPlaying ? 'Playing' : 'Paused'}
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-400">No active track.</p>
+              <p className="text-xs text-zinc-400">No active track.</p>
             )}
           </section>
         </div>

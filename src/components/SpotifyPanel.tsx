@@ -252,38 +252,38 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
 
   if (checkingStatus) {
     return (
-      <section className="rounded-2xl border border-slate-800/80 bg-[#111927] p-8 flex items-center justify-center gap-2.5 text-sm text-slate-400">
-        <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+      <section className="rounded-2xl bg-[#14171B] border border-white/[0.06] p-8 flex items-center justify-center gap-2.5 text-sm text-zinc-400">
+        <Loader2 className="w-4 h-4 animate-spin text-[#1ED760]" />
         <span>Checking Spotify connection...</span>
       </section>
     );
   }
 
   return (
-    <section className="rounded-2xl border border-slate-800/80 bg-[#111927] p-6 space-y-5">
+    <section className="rounded-2xl bg-[#14171B] border border-white/[0.06] p-6 space-y-5">
       {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-3.5 min-w-0">
           {profile?.avatarUrl ? (
             <img
               src={profile.avatarUrl}
               alt={profile.displayName}
               referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-full object-cover border border-slate-700 shrink-0"
+              className="w-11 h-11 rounded-full object-cover border border-white/10 shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-[#1B263B] border border-slate-700 flex items-center justify-center shrink-0">
-              <Music className="w-5 h-5 text-cyan-400" />
+            <div className="w-11 h-11 rounded-full bg-[#1C2026] flex items-center justify-center shrink-0">
+              <Music className="w-5 h-5 text-[#1ED760]" />
             </div>
           )}
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-white truncate">
               {connected ? profile?.displayName || 'Spotify Connected' : 'Spotify Playlists'}
             </h2>
-            <p className="text-xs text-slate-400 truncate">
+            <p className="text-xs text-zinc-400 truncate">
               {connected
-                ? 'Browse your playlists and add tracks to your Drive Queue'
-                : 'Connect your Spotify account to access your playlists'}
+                ? 'Choose a playlist to queue tracks for your drive'
+                : 'Connect your Spotify account to browse your playlists'}
             </p>
           </div>
         </div>
@@ -292,7 +292,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
           <button
             type="button"
             onClick={() => void handleDisconnect()}
-            className="min-h-[40px] px-4 rounded-xl border border-slate-700 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center gap-2 self-start sm:self-auto"
+            className="min-h-[40px] px-4 rounded-full border border-white/15 text-xs font-medium text-zinc-200 hover:border-white/35 hover:text-white transition-colors cursor-pointer flex items-center justify-center gap-2 self-start sm:self-auto"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Disconnect</span>
@@ -302,7 +302,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
             type="button"
             onClick={() => void handleConnect()}
             disabled={connecting || !isOnline}
-            className="min-h-[44px] px-5 rounded-xl bg-cyan-500 text-slate-950 text-xs font-semibold hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 self-start sm:self-auto"
+            className="min-h-[44px] px-6 rounded-full bg-[#1ED760] text-[#090B0E] text-xs font-bold hover:bg-[#3BE477] transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 self-start sm:self-auto"
           >
             {connecting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -321,12 +321,12 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
             <span>{error}</span>
           </p>
           {callbackUrl && (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-[#0B111C] border border-slate-800 px-3 py-2 text-[11px] text-slate-300">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-[#090B0E] border border-white/[0.08] px-3 py-2 text-[11px] text-zinc-300">
               <span className="truncate font-mono">Callback URL: {callbackUrl}</span>
               <button
                 type="button"
                 onClick={() => void handleCopyCallback()}
-                className="shrink-0 text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                className="shrink-0 text-[#1ED760] hover:text-[#3BE477] flex items-center gap-1 cursor-pointer"
               >
                 {copiedCallback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedCallback ? 'Copied' : 'Copy'}</span>
@@ -336,60 +336,59 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
         </div>
       )}
 
-      {/* Disconnected helper info */}
       {!connected && !error && callbackUrl && (
-        <div className="rounded-xl border border-slate-800 bg-[#0B111C] p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="rounded-xl bg-[#181B20] p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-300">Spotify Redirect URI</p>
-            <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">{callbackUrl}</p>
+            <p className="text-xs font-medium text-zinc-300">Spotify Redirect URI</p>
+            <p className="text-[11px] font-mono text-zinc-400 truncate mt-0.5">{callbackUrl}</p>
           </div>
           <button
             type="button"
             onClick={() => void handleCopyCallback()}
-            className="min-h-[36px] px-3 rounded-lg border border-slate-800 text-xs text-cyan-400 hover:border-cyan-500/50 transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto shrink-0"
+            className="min-h-[36px] px-4 rounded-full border border-white/15 text-xs font-medium text-white hover:border-white/35 transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto shrink-0"
           >
-            {copiedCallback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedCallback ? <Check className="w-3.5 h-3.5 text-[#1ED760]" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copiedCallback ? 'Copied' : 'Copy URL'}</span>
           </button>
         </div>
       )}
 
-      {/* Connected: Playlist List or Selected Playlist Tracks */}
+      {/* Connected: Spotify Playlist Grid */}
       {connected && !selectedPlaylist && (
-        <div className="space-y-3">
+        <div>
           {loadingPlaylists ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+            <div className="py-8 flex items-center justify-center gap-2 text-xs text-zinc-400">
+              <Loader2 className="w-4 h-4 animate-spin text-[#1ED760]" />
               <span>Loading your playlists...</span>
             </div>
           ) : playlists.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-zinc-400">
               No Spotify playlists found on this account.
             </p>
           ) : (
-            <div className="divide-y divide-slate-800/60 max-h-[420px] overflow-y-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
               {playlists.map((pl) => (
                 <button
                   key={pl.id}
                   type="button"
                   onClick={() => void handleOpenPlaylist(pl)}
-                  className="w-full py-3 px-2 rounded-xl flex items-center gap-3.5 text-left hover:bg-[#0B111C] transition-colors cursor-pointer"
+                  className="w-full p-2.5 rounded-xl bg-[#181B20] hover:bg-[#22262E] flex items-center gap-3.5 text-left transition-colors cursor-pointer"
                 >
                   {pl.imageUrl ? (
                     <img
                       src={pl.imageUrl}
                       alt={pl.name}
                       referrerPolicy="no-referrer"
-                      className="w-12 h-12 rounded-lg object-cover bg-slate-900 shrink-0"
+                      className="w-14 h-14 rounded-lg object-cover bg-zinc-900 shrink-0"
                     />
                   ) : (
-                    <div className="w-12 h-12 rounded-lg bg-[#0B111C] border border-slate-800 flex items-center justify-center shrink-0">
-                      <Music className="w-5 h-5 text-cyan-400" />
+                    <div className="w-14 h-14 rounded-lg bg-[#20242B] flex items-center justify-center shrink-0">
+                      <Music className="w-5 h-5 text-[#1ED760]" />
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-100 truncate">{pl.name}</p>
-                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                    <p className="text-sm font-semibold text-white truncate">{pl.name}</p>
+                    <p className="text-xs text-zinc-400 truncate mt-0.5">
                       {pl.ownerName} · {pl.trackCount} tracks
                     </p>
                   </div>
@@ -402,22 +401,22 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
 
       {connected && selectedPlaylist && (
         <div className="space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/70 pb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/[0.06] pb-3.5">
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedPlaylist(null);
                   setPlaylistTracks([]);
                 }}
-                className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-800 flex items-center justify-center text-slate-300 hover:text-white cursor-pointer shrink-0"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-[#1C2026] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer shrink-0"
                 aria-label="Back to playlists"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-white truncate">{selectedPlaylist.name}</p>
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs text-zinc-400 truncate">
                   {playlistTracks.length} loaded tracks
                 </p>
               </div>
@@ -429,29 +428,29 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
                 onClick={() =>
                   void onAddSpotifyTracks(playlistTracks, selectedPlaylist.name, true)
                 }
-                className="min-h-[38px] px-4 rounded-xl bg-cyan-500 text-slate-950 text-xs font-semibold hover:bg-cyan-400 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
+                className="min-h-[40px] px-5 rounded-full bg-[#1ED760] text-[#090B0E] text-xs font-bold hover:bg-[#3BE477] transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
               >
-                <Play className="w-3.5 h-3.5 fill-slate-950" />
-                <span>Queue All</span>
+                <Play className="w-3.5 h-3.5 fill-[#090B0E]" />
+                <span>Play All</span>
               </button>
             )}
           </div>
 
           {loadingTracks ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+            <div className="py-8 flex items-center justify-center gap-2 text-xs text-zinc-400">
+              <Loader2 className="w-4 h-4 animate-spin text-[#1ED760]" />
               <span>Loading tracks...</span>
             </div>
           ) : playlistTracks.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-zinc-400">
               This playlist has no playable tracks.
             </p>
           ) : (
-            <div className="divide-y divide-slate-800/60 max-h-[380px] overflow-y-auto">
+            <div className="divide-y divide-white/[0.06] max-h-[380px] overflow-y-auto">
               {playlistTracks.map((track) => (
                 <div
                   key={track.id}
-                  className="py-3 flex items-center justify-between gap-3"
+                  className="py-2.5 px-2 rounded-xl hover:bg-[#1C2026]/80 flex items-center justify-between gap-3 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {track.artworkUrl ? (
@@ -459,16 +458,16 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
                         src={track.artworkUrl}
                         alt={track.title}
                         referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-lg object-cover shrink-0"
+                        className="w-11 h-11 rounded-lg object-cover shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-lg bg-[#0B111C] border border-slate-800 flex items-center justify-center shrink-0">
-                        <Music className="w-4 h-4 text-cyan-400" />
+                      <div className="w-11 h-11 rounded-lg bg-[#1C2026] flex items-center justify-center shrink-0">
+                        <Music className="w-4 h-4 text-[#1ED760]" />
                       </div>
                     )}
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-100 truncate">{track.title}</p>
-                      <p className="text-xs text-slate-400 truncate">
+                      <p className="text-sm font-medium text-white truncate">{track.title}</p>
+                      <p className="text-xs text-zinc-400 truncate mt-0.5">
                         {track.artist}
                         {track.durationSeconds > 0 && ` · ${formatDuration(track.durationSeconds)}`}
                       </p>
@@ -481,9 +480,9 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
                       onClick={() =>
                         void onAddSpotifyTracks([track], selectedPlaylist.name, true)
                       }
-                      className="min-h-[36px] px-3 rounded-lg bg-[#1B263B] border border-slate-700 text-xs font-medium text-white hover:border-cyan-500/60 cursor-pointer flex items-center gap-1"
+                      className="min-h-[36px] px-4 rounded-full bg-[#1ED760] text-xs font-semibold text-[#090B0E] hover:bg-[#3BE477] cursor-pointer flex items-center gap-1"
                     >
-                      <Play className="w-3 h-3 fill-white" />
+                      <Play className="w-3 h-3 fill-[#090B0E]" />
                       <span>Play</span>
                     </button>
                     <button
@@ -491,7 +490,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
                       onClick={() =>
                         void onAddSpotifyTracks([track], selectedPlaylist.name, false)
                       }
-                      className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+                      className="min-h-[36px] min-w-[36px] rounded-full text-zinc-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
                       aria-label={`Add ${track.title} to queue`}
                       title="Add to queue"
                     >
@@ -503,7 +502,7 @@ export const SpotifyPanel: React.FC<SpotifyPanelProps> = ({
                           href={track.spotifyUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-800 text-slate-400 hover:text-cyan-400 flex items-center justify-center"
+                          className="min-h-[36px] min-w-[36px] rounded-full text-zinc-400 hover:text-[#1ED760] hover:bg-white/10 flex items-center justify-center"
                           aria-label={`Open ${track.title} in Spotify`}
                           title="Open in Spotify"
                         >

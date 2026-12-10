@@ -10,8 +10,8 @@
 
   html {
     font-family: var(--font-sans);
-    background-color: #0a0f1a;
-    color: #f1f5f9;
+    background-color: #090b0e;
+    color: #f5f7fa;
     color-scheme: dark;
   }
 
@@ -26,10 +26,10 @@
 }
 
 .pb-safe {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
-/* Custom range scrubber for EV cockpit and Car Mode */
+/* Spotify-inspired crisp progress scrubbers */
 input[type="range"].ev-scrubber {
   -webkit-appearance: none;
   appearance: none;
@@ -38,20 +38,26 @@ input[type="range"].ev-scrubber {
 }
 
 input[type="range"].ev-scrubber::-webkit-slider-runnable-track {
-  height: 6px;
+  height: 5px;
   border-radius: 9999px;
 }
 
 input[type="range"].ev-scrubber::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
-  background: #22d3ee;
-  border: 2px solid #0a0f1a;
-  margin-top: -5px;
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
+  background: #ffffff;
+  border: 2px solid #090b0e;
+  margin-top: -4.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].ev-scrubber:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+  background: #1ed760;
 }
 
 input[type="range"].ev-scrubber-lg::-webkit-slider-runnable-track {
@@ -65,10 +71,10 @@ input[type="range"].ev-scrubber-lg::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: 9999px;
-  background: #22d3ee;
-  border: 3px solid #070b12;
+  background: #ffffff;
+  border: 3px solid #090b0e;
   margin-top: -7px;
-  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.25);
+  box-shadow: 0 0 0 4px rgba(30, 215, 96, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {

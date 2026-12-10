@@ -71,7 +71,7 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -80,18 +80,18 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
         className="flex flex-col sm:flex-row gap-2.5"
       >
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-zinc-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={isListening && transcript ? transcript : query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
-              isListening ? 'Listening... speak title' : 'Search audiobooks, podcasts, talks...'
+              isListening ? 'Listening... speak title' : 'Search YouTube audiobooks, podcasts, talks...'
             }
             aria-label="Search YouTube for audio streaming"
             disabled={!isOnline}
-            className={`w-full rounded-xl border border-slate-800 bg-[#0B111C] pl-10 pr-3.5 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 disabled:opacity-50 ${
-              drivingSize ? 'min-h-[54px] text-base' : 'min-h-[44px] text-sm'
+            className={`w-full rounded-full border border-white/[0.08] bg-[#1C2026] pl-11 pr-4 text-white placeholder:text-zinc-400 focus:outline-none focus:border-[#33CCFF] disabled:opacity-50 ${
+              drivingSize ? 'min-h-[56px] text-base' : 'min-h-[44px] text-sm'
             }`}
           />
         </div>
@@ -101,12 +101,12 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
             type="button"
             onClick={handleMicToggle}
             disabled={!isOnline}
-            className={`flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap ${
-              drivingSize ? 'min-h-[54px] px-5 text-sm' : 'min-h-[44px] px-4 text-xs'
+            className={`flex items-center justify-center gap-2 rounded-full font-semibold transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap ${
+              drivingSize ? 'min-h-[56px] px-6 text-sm' : 'min-h-[44px] px-5 text-xs'
             } ${
               isListening
                 ? 'bg-rose-500 text-white'
-                : 'bg-[#182336] text-cyan-300 hover:bg-[#1E2C42]'
+                : 'bg-[#33CCFF] text-[#090B0E] hover:bg-[#5CD6FF]'
             }`}
             aria-label={isListening ? 'Stop voice listening' : 'Voice search YouTube'}
             title={voiceSupported ? 'Speak search query' : 'Voice search'}
@@ -118,8 +118,8 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
           <button
             type="submit"
             disabled={loading || !query.trim() || !isOnline}
-            className={`flex items-center justify-center gap-2 rounded-xl bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap ${
-              drivingSize ? 'min-h-[54px] px-5 text-sm' : 'min-h-[44px] px-4 text-xs'
+            className={`flex items-center justify-center gap-2 rounded-full bg-white font-semibold text-[#090B0E] hover:bg-zinc-200 transition-colors disabled:opacity-45 cursor-pointer whitespace-nowrap ${
+              drivingSize ? 'min-h-[56px] px-6 text-sm' : 'min-h-[44px] px-5 text-xs'
             }`}
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Search</span>}
@@ -128,7 +128,7 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
       </form>
 
       {!hasSearched && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-400 pl-1">
           <span>Try:</span>
           {QUICK_PROMPTS.map((preset) => (
             <button
@@ -136,7 +136,7 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
               type="button"
               disabled={!isOnline || loading}
               onClick={() => void runSearch(preset)}
-              className="hover:text-cyan-300 underline underline-offset-4 cursor-pointer disabled:opacity-40"
+              className="text-zinc-300 hover:text-[#33CCFF] underline underline-offset-4 cursor-pointer disabled:opacity-40"
             >
               {preset}
             </button>
@@ -152,41 +152,41 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
       )}
 
       {loading && (
-        <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-400">
-          <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+        <div className="py-6 flex items-center justify-center gap-2 text-xs text-zinc-400">
+          <Loader2 className="w-4 h-4 animate-spin text-[#33CCFF]" />
           <span>Searching YouTube...</span>
         </div>
       )}
 
       {!loading && hasSearched && results.length === 0 && !error && (
-        <p className="py-4 text-center text-xs text-slate-400">
+        <p className="py-4 text-center text-xs text-zinc-400">
           No matching results found.
         </p>
       )}
 
       {!loading && results.length > 0 && (
-        <div className="divide-y divide-slate-800/60 max-h-[340px] overflow-y-auto">
+        <div className="divide-y divide-white/[0.06] max-h-[340px] overflow-y-auto">
           {results.map((item) => (
             <div
               key={item.videoId}
-              className={`flex items-center justify-between gap-3 py-3 ${
+              className={`flex items-center justify-between gap-3 py-3 px-2 rounded-xl hover:bg-[#1C2026]/80 transition-colors ${
                 drivingSize ? 'min-h-[72px]' : 'min-h-[60px]'
               }`}
             >
               <button
                 type="button"
                 onClick={() => onSelectResult(item, true)}
-                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer"
               >
                 <CoverArt
                   src={item.thumbnailUrl}
                   alt={item.title}
                   sourceType="youtube"
-                  className="w-11 h-11 rounded-xl shrink-0"
+                  className="w-12 h-12 rounded-lg shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-white truncate">{item.title}</p>
-                  <p className="text-xs text-slate-400 truncate mt-0.5">
+                  <p className="text-xs text-zinc-400 truncate mt-0.5">
                     {item.author}
                     {item.durationSeconds > 0 && ` · ${formatDuration(item.durationSeconds)}`}
                   </p>
@@ -198,7 +198,7 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectResult(item, false)}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/70 transition-colors cursor-pointer"
+                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                     title="Add to queue"
                     aria-label={`Add ${item.title} to queue`}
                   >
@@ -208,11 +208,11 @@ export const YouTubeVoiceSearch: React.FC<YouTubeVoiceSearchProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectResult(item, true)}
-                  className={`flex items-center gap-1.5 rounded-lg bg-cyan-500 font-semibold text-slate-950 hover:bg-cyan-400 transition-colors cursor-pointer whitespace-nowrap ${
-                    drivingSize ? 'min-h-[46px] px-4 text-xs' : 'min-h-[38px] px-3 text-xs'
+                  className={`flex items-center gap-1.5 rounded-full bg-[#1ED760] font-semibold text-[#090B0E] hover:bg-[#3BE477] transition-colors cursor-pointer whitespace-nowrap ${
+                    drivingSize ? 'min-h-[48px] px-5 text-xs' : 'min-h-[38px] px-4 text-xs'
                   }`}
                 >
-                  <Play className="w-3.5 h-3.5 fill-slate-950" />
+                  <Play className="w-3.5 h-3.5 fill-[#090B0E]" />
                   <span>Listen</span>
                 </button>
               </div>

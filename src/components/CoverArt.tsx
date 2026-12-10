@@ -26,9 +26,16 @@ export const CoverArt: React.FC<CoverArtProps> = ({ src, alt, sourceType, classN
               ? FileAudio
               : Disc3;
 
+    const iconTint =
+      sourceType === 'spotify'
+        ? 'text-[#1ED760]'
+        : sourceType === 'youtube'
+          ? 'text-[#33CCFF]'
+          : 'text-zinc-300';
+
     return (
       <div
-        className={`flex items-center justify-center bg-gradient-to-br from-[#162235] via-[#101928] to-[#0B121E] text-cyan-400/80 border border-slate-700/40 ${className}`}
+        className={`flex items-center justify-center bg-gradient-to-br from-[#232830] via-[#171A1F] to-[#101216] ${iconTint} border border-white/[0.06] ${className}`}
         aria-label={alt}
       >
         <Icon className="w-1/3 h-1/3 stroke-[1.75]" />
@@ -42,7 +49,7 @@ export const CoverArt: React.FC<CoverArtProps> = ({ src, alt, sourceType, classN
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`object-cover bg-[#131C2B] ${className}`}
+      className={`object-cover bg-[#181B20] ${className}`}
     />
   );
 };

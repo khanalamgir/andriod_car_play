@@ -47,7 +47,6 @@ import {
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { formatDuration, formatSourceLabel } from './utils/format';
 import { CoverArt } from './components/CoverArt';
-import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LibraryView } from './components/LibraryView';
 import { SourcesView } from './components/SourcesView';
@@ -832,7 +831,7 @@ export default function App() {
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#0A0F1A] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#090B0E] text-[#F5F7FA] flex flex-col">
       {/* Persistent background <audio> engine */}
       <audio
         ref={audioRef}
@@ -879,7 +878,7 @@ export default function App() {
       )}
 
       {/* Desktop Top Bar (Strictly 3 zones: Wordmark — Nav Links — 1 Primary Action) */}
-      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 border-b border-slate-800/80 bg-[#0A0F1A]/95 backdrop-blur-md sticky top-0 z-30">
+      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 border-b border-white/[0.06] bg-[#090B0E]/95 backdrop-blur-md sticky top-0 z-30">
         <a
           href="#library"
           onClick={(e) => {
@@ -893,20 +892,20 @@ export default function App() {
 
         <nav className="flex items-center gap-7 text-sm font-medium">
           {[
-            { id: 'library' as AppView, label: 'Library' },
-            { id: 'sources' as AppView, label: 'Add' },
+            { id: 'library' as AppView, label: 'Home' },
+            { id: 'sources' as AppView, label: 'Add Audio' },
             { id: 'vault' as AppView, label: 'Vault' },
-            { id: 'car' as AppView, label: 'Car Mode' },
+            { id: 'car' as AppView, label: 'Drive Mode' },
             { id: 'auto-sim' as AppView, label: 'Auto' },
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setView(item.id)}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+              className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                 view === item.id
-                  ? 'text-cyan-400 border-cyan-400'
-                  : 'text-slate-400 border-transparent hover:text-white'
+                  ? 'text-[#1ED760] border-[#1ED760]'
+                  : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
               {item.label}
@@ -915,16 +914,30 @@ export default function App() {
         </nav>
 
         <div className="shrink-0">
-          <PWAInstallButton onLaunchCarMode={() => setView('car')} />
+          <button
+            type="button"
+            onClick={() => setView('car')}
+            className="min-h-[40px] flex items-center gap-2 rounded-full bg-[#33CCFF] px-5 py-2 text-xs font-bold text-[#090B0E] hover:bg-[#5CD6FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <CarFront className="w-4 h-4" />
+            <span>Drive Mode</span>
+          </button>
         </div>
       </header>
 
       {/* Mobile Compact Top App Bar (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 flex items-center justify-between gap-3 bg-[#0A0F1A]/90 backdrop-blur-md border-b border-slate-800/80">
+      <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 flex items-center justify-between gap-3 bg-[#090B0E]/95 backdrop-blur-md border-b border-white/[0.06]">
         <span className="text-base font-bold font-display tracking-tight text-white truncate">
           DriveCast Audio
         </span>
-        <PWAInstallButton onLaunchCarMode={() => setView('car')} />
+        <button
+          type="button"
+          onClick={() => setView('car')}
+          className="min-h-[36px] flex items-center gap-1.5 rounded-full bg-[#33CCFF] px-4 text-xs font-bold text-[#090B0E] hover:bg-[#5CD6FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <CarFront className="w-3.5 h-3.5" />
+          <span>Drive Mode</span>
+        </button>
       </header>
 
       {/* Main Workspace */}
@@ -992,24 +1005,24 @@ export default function App() {
             )}
           </div>
 
-          {/* Persistent Minimal Now Playing Sidebar */}
+          {/* Persistent Spotify Now Playing Sidebar */}
           {view !== 'auto-sim' && (
             <aside className="lg:col-span-4 lg:sticky lg:top-24">
-              <div className="rounded-2xl border border-slate-800/80 bg-[#111927] p-6 space-y-5">
+              <div className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
                 {activeTrack ? (
                   <>
                     <CoverArt
                       src={activeTrack.artworkUrl}
                       alt={activeTrack.title}
                       sourceType={activeTrack.sourceType}
-                      className="w-full aspect-square rounded-2xl"
+                      className="w-full aspect-square rounded-xl shadow-2xl"
                     />
 
                     <div className="space-y-1">
-                      <h2 className="text-base font-semibold text-white leading-snug line-clamp-2">
+                      <h2 className="text-base font-bold text-white leading-snug line-clamp-2">
                         {activeTrack.title}
                       </h2>
-                      <p className="text-xs text-slate-400 truncate">
+                      <p className="text-xs text-zinc-400 truncate">
                         {activeTrack.creator} · {formatSourceLabel(activeTrack.sourceType)} ·{' '}
                         {activeTrack.hasLocalAudioBlob
                           ? 'Offline'
@@ -1027,7 +1040,7 @@ export default function App() {
                         height="80"
                         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                         loading="lazy"
-                        className="rounded-xl border border-slate-800"
+                        className="rounded-xl border border-white/10"
                       />
                     )}
 
@@ -1041,21 +1054,21 @@ export default function App() {
                         aria-label="Audio progress"
                         className="w-full ev-scrubber"
                         style={{
-                          background: `linear-gradient(to right, #22d3ee ${progressPct}%, #1e293b ${progressPct}%)`,
+                          background: `linear-gradient(to right, #1ED760 ${progressPct}%, #272B33 ${progressPct}%)`,
                           borderRadius: '9999px',
                         }}
                       />
-                      <div className="flex items-center justify-between text-xs font-mono text-slate-400">
+                      <div className="flex items-center justify-between text-xs font-mono text-zinc-400">
                         <span>{formatDuration(currentTime)}</span>
                         <span>{formatDuration(duration)}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-center gap-4">
+                    <div className="flex items-center justify-center gap-5">
                       <button
                         type="button"
                         onClick={() => playPrevTrack('player')}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white transition-colors cursor-pointer"
                         aria-label="Previous track"
                       >
                         <SkipBack className="w-5 h-5" />
@@ -1063,26 +1076,26 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => togglePlay('player')}
-                        className="min-h-[56px] min-w-[56px] rounded-2xl bg-cyan-500 text-slate-950 flex items-center justify-center hover:bg-cyan-400 transition-colors cursor-pointer"
+                        className="min-h-[56px] min-w-[56px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center hover:bg-[#3BE477] hover:scale-105 transition-all cursor-pointer shadow-lg"
                         aria-label={isPlaying ? 'Pause' : 'Play'}
                       >
                         {isPlaying ? (
-                          <Pause className="w-6 h-6 fill-slate-950" />
+                          <Pause className="w-6 h-6 fill-[#090B0E]" />
                         ) : (
-                          <Play className="w-6 h-6 fill-slate-950 ml-0.5" />
+                          <Play className="w-6 h-6 fill-[#090B0E] ml-0.5" />
                         )}
                       </button>
                       <button
                         type="button"
                         onClick={() => playNextTrack('player')}
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-white transition-colors cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white transition-colors cursor-pointer"
                         aria-label="Next track"
                       >
                         <SkipForward className="w-5 h-5" />
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/60 text-xs font-mono text-slate-400">
+                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] text-xs font-mono text-zinc-400">
                       <button
                         type="button"
                         onClick={() => seekRelative(-15)}
@@ -1095,7 +1108,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={cycleSpeed}
-                        className="min-h-[38px] px-3 text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                        className="min-h-[38px] px-3 text-[#33CCFF] hover:text-[#5CD6FF] font-semibold cursor-pointer"
                       >
                         {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x
                       </button>
@@ -1111,8 +1124,8 @@ export default function App() {
                     </div>
                   </>
                 ) : (
-                  <p className="text-xs text-slate-400 py-8 text-center">
-                    Choose a track from Library to play.
+                  <p className="text-xs text-zinc-400 py-8 text-center">
+                    Choose a track from Home to play.
                   </p>
                 )}
               </div>
@@ -1148,13 +1161,13 @@ export default function App() {
       {view !== 'car' && (
         <nav
           aria-label="Mobile Navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0A0F1A]/95 backdrop-blur-md border-t border-slate-800/80 grid grid-cols-4 h-16 pb-safe"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0E]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] pb-safe"
         >
           {[
-            { id: 'library' as AppView, label: 'Library', Icon: Library },
-            { id: 'sources' as AppView, label: 'Sources', Icon: PlusCircle },
+            { id: 'library' as AppView, label: 'Home', Icon: Library },
+            { id: 'sources' as AppView, label: 'Add', Icon: PlusCircle },
             { id: 'vault' as AppView, label: 'Vault', Icon: HardDrive },
-            { id: 'car' as AppView, label: 'Car Mode', Icon: CarFront },
+            { id: 'car' as AppView, label: 'Drive', Icon: CarFront },
           ].map(({ id, label, Icon }) => {
             const active = view === id;
             return (
@@ -1163,7 +1176,7 @@ export default function App() {
                 type="button"
                 onClick={() => setView(id)}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                  active ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+                  active ? 'text-[#1ED760]' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -1180,16 +1193,16 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl flex items-center gap-2.5 ${
+          className={`fixed bottom-20 lg:bottom-6 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
             toast.kind === 'warning'
-              ? 'bg-amber-950/95 border-amber-500/50 text-amber-100'
-              : 'bg-[#131C2B]/95 border-cyan-500/40 text-slate-100'
+              ? 'bg-amber-400 text-[#090B0E]'
+              : 'bg-[#181B20] border border-white/10 text-white'
           }`}
         >
           {toast.kind === 'warning' ? (
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-[#090B0E] shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#1ED760] shrink-0" />
           )}
           <span>{toast.message}</span>
         </div>
