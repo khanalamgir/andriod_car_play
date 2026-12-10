@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
@@ -13,6 +14,7 @@ import {
   consumeOAuthState,
   createOAuthState,
   deleteSpotifySession,
+  getAppUrl,
   getRedirectUri,
   getSpotifySession,
   isAllowedRequestOrigin,
@@ -24,7 +26,7 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = 3000;
+const PORT = Number(process.env['PORT']) || 3000;
 const MAX_RSS_BYTES = 2 * 1024 * 1024; // 2 MB max XML feed
 const MAX_AUDIO_BYTES = 150 * 1024 * 1024; // 150 MB max single audio download
 const FETCH_TIMEOUT_MS = 12_000;
@@ -378,17 +380,19 @@ async function startServer() {
   const authLimiter = createRateLimiter(25, 60_000);
   const spotifyLimiter = createRateLimiter(45, 60_000);
 
+  const isHttpsApp = getAppUrl().startsWith('https://');
+
   const BASE_COOKIE_OPTIONS = {
     httpOnly: true,
-    secure: true,
-    sameSite: 'none' as const,
+    secure: isHttpsApp,
+    sameSite: (isHttpsApp ? 'none' : 'lax') as 'none' | 'lax',
     path: '/',
   };
 
   const STATE_COOKIE_BASE = {
     httpOnly: true,
-    secure: true,
-    sameSite: 'none' as const,
+    secure: isHttpsApp,
+    sameSite: (isHttpsApp ? 'none' : 'lax') as 'none' | 'lax',
     path: '/auth/callback',
   };
 
