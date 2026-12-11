@@ -36,7 +36,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
+      # ubuntu-latest already ships the Android SDK (ANDROID_HOME) with licences
+      # accepted; Gradle fetches any missing platform/build-tools itself.
+      # (android-actions/setup-android@v3 fails: it still tries to install the
+      # removed 'tools' package.)
+      - name: Check Android SDK
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" | tail -3
 
       - name: Install dependencies
         run: npm ci
