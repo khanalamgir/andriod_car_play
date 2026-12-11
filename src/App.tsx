@@ -92,7 +92,7 @@ function ViewLoading({ fullscreen = false }: { fullscreen?: boolean }) {
       role="status"
       className={
         fullscreen
-          ? 'fixed inset-0 z-50 grid place-items-center bg-[#090B0E] text-[#A7B0BC]'
+          ? 'fixed inset-0 z-50 grid place-items-center inset-safe bg-[#090B0E] text-[#A7B0BC]'
           : 'grid min-h-[240px] place-items-center text-[#A7B0BC]'
       }
     >
@@ -929,7 +929,7 @@ export default function App() {
       )}
 
       {/* Desktop Top Bar (Strictly 3 zones: Wordmark — Nav Links — 1 Primary Action) */}
-      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 border-b border-white/[0.06] bg-[#090B0E]/95 backdrop-blur-md sticky top-0 z-30">
+      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 box-content pt-safe border-b border-white/[0.06] bg-[#090B0E]/95 backdrop-blur-md sticky top-0 z-30">
         <a
           href="#library"
           onClick={(e) => {
@@ -977,7 +977,7 @@ export default function App() {
       </header>
 
       {/* Mobile Compact Top App Bar (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 flex items-center justify-between gap-3 bg-[#090B0E]/95 backdrop-blur-md border-b border-white/[0.06]">
+      <header className="lg:hidden sticky top-0 z-30 h-[52px] box-content pt-safe px-4 flex items-center justify-between gap-3 bg-[#090B0E]/95 backdrop-blur-md border-b border-white/[0.06]">
         <span className="text-base font-bold font-display tracking-tight text-white truncate">
           DriveCast Audio
         </span>
@@ -995,8 +995,8 @@ export default function App() {
       <main
         className={`flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 ${
           (view === 'sources' || view === 'vault') && activeTrack
-            ? 'pb-36 lg:pb-24'
-            : 'pb-24 lg:pb-10'
+            ? 'pb-[calc(9rem+var(--sab))] lg:pb-24'
+            : 'pb-[calc(6rem+var(--sab))] lg:pb-10'
         }`}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -1223,7 +1223,7 @@ export default function App() {
         <div
           role="region"
           aria-label="Audio controls"
-          className="fixed bottom-[60px] lg:bottom-0 left-0 right-0 z-20 bg-[#14171B]/95 backdrop-blur-md border-t border-white/[0.08]"
+          className="fixed bottom-[calc(60px+var(--sab))] lg:bottom-0 left-0 right-0 z-20 bg-[#14171B]/95 backdrop-blur-md border-t border-white/[0.08]"
         >
           <div className="h-[2px] w-full bg-[#242830]">
             <div
@@ -1312,7 +1312,7 @@ export default function App() {
       {view !== 'car' && (
         <nav
           aria-label="Mobile Navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0E]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] pb-safe"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0E]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] box-content pb-safe"
         >
           {[
             { id: 'library' as AppView, label: 'Home', Icon: Home },
@@ -1344,7 +1344,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-20 lg:bottom-20 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
+          className={`fixed bottom-[calc(5rem+var(--sab))] lg:bottom-20 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
             toast.kind === 'warning'
               ? 'bg-amber-400 text-[#090B0E]'
               : 'bg-[#181B20] border border-white/10 text-white'

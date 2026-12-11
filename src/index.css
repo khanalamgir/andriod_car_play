@@ -6,6 +6,12 @@
     --font-display: 'Outfit', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    /* Safe areas: the Android app injects --safe-area-inset-* (Capacitor SystemBars,
+       insetsHandling "css"); browsers fall back to env(). */
+    --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   }
 
   html {
@@ -25,8 +31,20 @@
   }
 }
 
+.pt-safe {
+  padding-top: var(--sat);
+}
 .pb-safe {
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  padding-bottom: var(--sab);
+}
+.px-safe {
+  padding-left: var(--sal);
+  padding-right: var(--sar);
+}
+/* Full-screen layers (Drive Mode, sheets) keep their content clear of the
+   status bar, navigation bar and camera cutout. */
+.inset-safe {
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
 }
 
 /* Spotify-inspired crisp progress scrubbers */
