@@ -8,8 +8,8 @@ Native-packaged Android driving audio player (`com.drivecast.audio`) built with 
 
 Install these tools on your build machine (macOS, Linux, or Windows):
 
-- **Node.js 22+** and **npm**
-- **Java Development Kit (JDK) 17** (`JAVA_HOME` configured)
+- **Node.js 24+** and **npm** (Capacitor 9 CLI requires Node 24; the server itself runs on Node 22.18+)
+- **Java Development Kit (JDK) 21** (`JAVA_HOME` configured)
 - **Android Studio** (latest release) with:
   - **Android SDK Platform 35** (or 34 minimum for Google Play compliance)
   - **Android SDK Build-Tools** and **Android SDK Platform-Tools** (`adb`)
@@ -102,16 +102,16 @@ This repository includes `capacitor.config.json` pre-configured for `com.driveca
    ```bash
    npm run build
    ```
-2. Install Capacitor dependencies and generate the native Android project:
+2. Capacitor and its plugins (media-session notification service, native speech recognition, back-button handling) are already in `package.json`. Generate the native Android project:
    ```bash
-   npm install @capacitor/core @capacitor/cli @capacitor/android
+   npm ci
    npx cap add android
    npx cap sync android
    ```
 
 ### Configure Android Permissions & Launcher Icon
 
-1. Open `android/app/src/main/AndroidManifest.xml` and verify these permissions inside `<manifest>`:
+1. The plugins merge their own permissions (RECORD_AUDIO, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK) into the final manifest, so no manual edits are needed. After a build you can confirm the merged result contains:
    ```xml
    <uses-permission android:name="android.permission.INTERNET" />
    <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -125,6 +125,15 @@ This repository includes `capacitor.config.json` pre-configured for `com.driveca
 ---
 
 ## 5. Compile APK (Testing) & Signed AAB (Google Play Store)
+
+### Option A — GitHub Actions (no local Android SDK needed)
+
+`.github/workflows/android-apk.yml` builds the APK on every push to `main` / `optimized`, on `v*` tags, or manually (**Actions → Android APK → Run workflow**). Download it from the run's **Artifacts** (`drivecast-audio-apk`).
+
+- Set repository **variable** `VITE_API_BASE_URL` to your deployed server URL, and set `ALLOWED_APP_ORIGINS=https://localhost` on that server.
+- Optional signed release APK: add secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload-keystore.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+### Option B — locally
 
 ### Build a Debug APK for Device / USB Testing
 

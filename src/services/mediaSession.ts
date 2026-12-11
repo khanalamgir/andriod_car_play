@@ -1,4 +1,22 @@
+import { Capacitor } from '@capacitor/core';
+import { MediaSession as NativeMediaSession } from '@capgo/capacitor-media-session';
 import type { MediaTrack } from '../types/media';
+
+// On Android the WebView's own Media Session does not create a system media
+// notification or keep the process alive in the background. The native plugin
+// runs a mediaPlayback foreground service, shows lock-screen / notification
+// controls and forwards steering-wheel / Bluetooth / Android Auto media buttons.
+const isNative = Capacitor.isNativePlatform();
+
+function absoluteUrl(src: string): string {
+  try {
+    return new URL(src, window.location.href).toString();
+  } catch {
+    return src;
+  }
+}
+
+let lastNativePositionAt = 0;
 
 export interface MediaSessionCallbacks {
   onPlay: () => void;
@@ -12,6 +30,20 @@ export interface MediaSessionCallbacks {
 }
 
 export function syncMediaSessionMetadata(track: MediaTrack | null) {
+  if (isNative) {
+    if (!track) {
+      void NativeMediaSession.setPlaybackState({ playbackState: 'none' }).catch(() => {});
+      return;
+    }
+    const art = track.artworkUrl && track.artworkUrl.startsWith('https:') ? track.artworkUrl : '/pwa-512x512.png';
+    void NativeMediaSession.setMetadata({
+      title: track.title,
+      artist: track.creator,
+      album: track.collection || 'DriveCast Audio',
+      artwork: [{ src: absoluteUrl(art), sizes: '512x512' }],
+    }).catch(() => {});
+    return;
+  }
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
 
   if (!track) {
@@ -38,11 +70,29 @@ export function syncMediaSessionMetadata(track: MediaTrack | null) {
 }
 
 export function syncMediaSessionPlaybackState(isPlaying: boolean, hasTrack: boolean) {
+  if (isNative) {
+    void NativeMediaSession.setPlaybackState({
+      playbackState: !hasTrack ? 'none' : isPlaying ? 'playing' : 'paused',
+    }).catch(() => {});
+    return;
+  }
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
   navigator.mediaSession.playbackState = !hasTrack ? 'none' : isPlaying ? 'playing' : 'paused';
 }
 
 export function syncMediaSessionPosition(duration: number, position: number, playbackRate: number) {
+  if (isNative) {
+    // timeupdate fires ~4x/s; crossing the JS↔native bridge once a second is plenty.
+    const now = Date.now();
+    if (now - lastNativePositionAt < 1000 || !Number.isFinite(duration) || duration <= 0) return;
+    lastNativePositionAt = now;
+    void NativeMediaSession.setPositionState({
+      duration,
+      position: Math.max(0, Math.min(position, duration)),
+      playbackRate: Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1,
+    }).catch(() => {});
+    return;
+  }
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
   if (typeof navigator.mediaSession.setPositionState !== 'function') return;
   if (!Number.isFinite(duration) || duration <= 0) return;
@@ -62,6 +112,28 @@ export function syncMediaSessionPosition(duration: number, position: number, pla
 }
 
 export function bindMediaSessionHandlers(callbacks: MediaSessionCallbacks): () => void {
+  if (isNative) {
+    const handlers: Array<[Parameters<typeof NativeMediaSession.setActionHandler>[0]['action'], (d: { seekTime?: number | null }) => void]> = [
+      ['play', () => callbacks.onPlay()],
+      ['pause', () => callbacks.onPause()],
+      ['stop', () => callbacks.onStop()],
+      ['previoustrack', () => callbacks.onPreviousTrack()],
+      ['nexttrack', () => callbacks.onNextTrack()],
+      ['seekbackward', () => callbacks.onSeekBackward(15)],
+      ['seekforward', () => callbacks.onSeekForward(15)],
+      ['seekto', (d) => {
+        if (typeof d.seekTime === 'number') callbacks.onSeekTo(d.seekTime);
+      }],
+    ];
+    for (const [action, handler] of handlers) {
+      void NativeMediaSession.setActionHandler({ action }, handler).catch(() => {});
+    }
+    return () => {
+      for (const [action] of handlers) {
+        void NativeMediaSession.setActionHandler({ action }, null).catch(() => {});
+      }
+    };
+  }
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
     return () => {};
   }
