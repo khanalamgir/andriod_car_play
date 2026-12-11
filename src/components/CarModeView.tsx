@@ -92,7 +92,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
   const playableTracks = tracks.filter((t) => isOnline || t.hasLocalAudioBlob);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#090B0E] text-white select-none overflow-hidden">
+    <div className="fixed inset-0 z-40 flex flex-col inset-safe bg-[#090B0E] text-white select-none overflow-hidden">
       {/* Waze-Inspired Floating Top Driving Bar */}
       <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 py-4 border-b border-white/[0.06]">
         <button
@@ -266,7 +266,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
       {/* Queue Bottom Sheet */}
       {showQueueDrawer && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
+          className="fixed inset-0 z-50 inset-safe bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Driving Queue"
@@ -323,7 +323,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
       {/* Voice Search Overlay */}
       {showVoiceSearch && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
+          className="fixed inset-0 z-50 inset-safe bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Voice Search YouTube"
