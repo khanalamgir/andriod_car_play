@@ -2,8 +2,12 @@
   "appId": "com.drivecast.audio",
   "appName": "DriveCast Audio",
   "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
   "android": {
     "backgroundColor": "#090B0E",
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
   }
 }

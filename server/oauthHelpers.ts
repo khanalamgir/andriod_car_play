@@ -165,6 +165,7 @@ export function deleteSpotifySession(sessionId: string | undefined): void {
 export function renderOAuthCallbackHtml(
   success: boolean,
   errorMessage?: string,
+  scriptNonce?: string,
 ): string {
   const payload = success
     ? { type: 'OAUTH_AUTH_SUCCESS' }
@@ -186,7 +187,7 @@ export function renderOAuthCallbackHtml(
     </style>
   </head>
   <body>
-    <script>
+    <script${scriptNonce ? ` nonce="${scriptNonce.replace(/[^A-Za-z0-9+/=]/g, '')}"` : ''}>
       (function () {
         var msg = ${safeJson};
         if (window.opener) {

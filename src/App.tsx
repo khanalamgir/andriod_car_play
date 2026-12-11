@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Home,
   Library,
@@ -46,15 +46,19 @@ import {
 } from './services/mediaSession';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { apiUrl } from './utils/apiUrl';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { formatDuration, formatSourceLabel } from './utils/format';
 import { CoverArt } from './components/CoverArt';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LibraryView } from './components/LibraryView';
-import { SourcesView } from './components/SourcesView';
-import { VaultView } from './components/VaultView';
-import { CarModeView } from './components/CarModeView';
-import { AndroidAutoSim } from './components/AndroidAutoSim';
 import { YouTubePlayerBridge } from './components/YouTubePlayerBridge';
+
+// Secondary screens are split out of the start-up bundle and loaded on first use.
+const SourcesView = lazy(() => import('./components/SourcesView').then((m) => ({ default: m.SourcesView })));
+const VaultView = lazy(() => import('./components/VaultView').then((m) => ({ default: m.VaultView })));
+const CarModeView = lazy(() => import('./components/CarModeView').then((m) => ({ default: m.CarModeView })));
+const AndroidAutoSim = lazy(() => import('./components/AndroidAutoSim').then((m) => ({ default: m.AndroidAutoSim })));
 
 const SPEED_STEPS = [1.0, 1.25, 1.5, 2.0];
 
@@ -80,6 +84,21 @@ function readAudioDuration(blob: Blob): Promise<number> {
     };
     tempAudio.src = url;
   });
+}
+
+function ViewLoading({ fullscreen = false }: { fullscreen?: boolean }) {
+  return (
+    <div
+      role="status"
+      className={
+        fullscreen
+          ? 'fixed inset-0 z-50 grid place-items-center bg-[#090B0E] text-[#A7B0BC]'
+          : 'grid min-h-[240px] place-items-center text-[#A7B0BC]'
+      }
+    >
+      Loading…
+    </div>
+  );
 }
 
 export default function App() {
@@ -401,28 +420,57 @@ export default function App() {
     });
   }, [showToast]);
 
-  // Bind real browser W3C Media Session API hardware handlers
+  // Android back button: leave the current screen first; on the home screen,
+  // send the app to the background instead of closing it so audio keeps playing.
+  const viewRef = useRef(view);
+  viewRef.current = view;
   useEffect(() => {
-    return bindMediaSessionHandlers({
-      onPlay: () => {
-        setIsPlaying(true);
-        pushMediaEvent('play', 'hardware', activeTrack?.title || 'Media Key');
-      },
-      onPause: () => {
-        setIsPlaying(false);
-        pushMediaEvent('pause', 'hardware', activeTrack?.title || 'Media Key');
-      },
-      onStop: () => {
-        setIsPlaying(false);
-        pushMediaEvent('stop', 'hardware', 'Stopped');
-      },
-      onPreviousTrack: () => playPrevTrack('hardware'),
-      onNextTrack: () => playNextTrack('hardware'),
-      onSeekBackward: (offset) => seekRelative(-offset, 'hardware'),
-      onSeekForward: (offset) => seekRelative(offset, 'hardware'),
-      onSeekTo: (time) => seekToTime(time, 'hardware'),
+    if (!Capacitor.isNativePlatform()) return;
+    const handle = CapacitorApp.addListener('backButton', () => {
+      if (viewRef.current !== 'library') setView('library');
+      else void CapacitorApp.minimizeApp();
     });
-  }, [activeTrack?.title, playNextTrack, playPrevTrack, pushMediaEvent, seekRelative, seekToTime]);
+    return () => {
+      void handle.then((h) => h.remove());
+    };
+  }, []);
+
+  // Hardware / lock-screen / car media buttons. Handlers are registered once and
+  // read the latest callbacks through a ref, so track changes don't re-register
+  // eight handlers across the native bridge.
+  const mediaKeyHandlersRef = useRef<Parameters<typeof bindMediaSessionHandlers>[0] | null>(null);
+  mediaKeyHandlersRef.current = {
+    onPlay: () => {
+      setIsPlaying(true);
+      pushMediaEvent('play', 'hardware', activeTrack?.title || 'Media Key');
+    },
+    onPause: () => {
+      setIsPlaying(false);
+      pushMediaEvent('pause', 'hardware', activeTrack?.title || 'Media Key');
+    },
+    onStop: () => {
+      setIsPlaying(false);
+      pushMediaEvent('stop', 'hardware', 'Stopped');
+    },
+    onPreviousTrack: () => playPrevTrack('hardware'),
+    onNextTrack: () => playNextTrack('hardware'),
+    onSeekBackward: (offset) => seekRelative(-offset, 'hardware'),
+    onSeekForward: (offset) => seekRelative(offset, 'hardware'),
+    onSeekTo: (time) => seekToTime(time, 'hardware'),
+  };
+  useEffect(() => {
+    const h = () => mediaKeyHandlersRef.current!;
+    return bindMediaSessionHandlers({
+      onPlay: () => h().onPlay(),
+      onPause: () => h().onPause(),
+      onStop: () => h().onStop(),
+      onPreviousTrack: () => h().onPreviousTrack(),
+      onNextTrack: () => h().onNextTrack(),
+      onSeekBackward: (o) => h().onSeekBackward(o),
+      onSeekForward: (o) => h().onSeekForward(o),
+      onSeekTo: (t) => h().onSeekTo(t),
+    });
+  }, []);
 
   const handleUploadFiles = async (files: FileList | File[]) => {
     const fileList = Array.from(files);
@@ -972,6 +1020,7 @@ export default function App() {
               />
             )}
 
+            <Suspense fallback={<ViewLoading />}>
             {view === 'sources' && (
               <SourcesView
                 isOnline={isOnline}
@@ -1012,6 +1061,7 @@ export default function App() {
                 onSelectYouTubeResult={(res, autoPlay) => void handleSelectYouTubeResult(res, autoPlay)}
               />
             )}
+            </Suspense>
           </div>
 
           {/* Full Spotify Now Playing Sidebar (Home only) */}
@@ -1145,6 +1195,7 @@ export default function App() {
 
       {/* Fullscreen Car Mode Overlay */}
       {view === 'car' && (
+        <Suspense fallback={<ViewLoading fullscreen />}>
         <CarModeView
           activeTrack={activeTrack}
           tracks={tracks}
@@ -1164,6 +1215,7 @@ export default function App() {
           onSelectYouTubeResult={(res, autoPlay) => void handleSelectYouTubeResult(res, autoPlay)}
           onExit={() => setView('library')}
         />
+        </Suspense>
       )}
 
       {/* Compact Bottom Audio Ribbon (shown on Library & Vault pages instead of full player) */}

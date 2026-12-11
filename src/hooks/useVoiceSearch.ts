@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { SpeechRecognition as NativeSpeech } from '@capacitor-community/speech-recognition';
+
+// Android WebView has no Web Speech API, so the APK uses the platform recognizer.
+const isNative = Capacitor.isNativePlatform();
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -49,9 +54,53 @@ export function useVoiceSearch(onFinalTranscript: (query: string) => void) {
       ? (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition
       : undefined;
 
-  const supported = Boolean(speechCtor);
+  const supported = isNative || Boolean(speechCtor);
+
+  const startNative = useCallback(async () => {
+    setError(null);
+    setTranscript('');
+    try {
+      const { available } = await NativeSpeech.available();
+      if (!available) {
+        setError('Speech recognition is not available on this device. Type your search instead.');
+        return;
+      }
+      const perm = await NativeSpeech.requestPermissions();
+      if (perm.speechRecognition !== 'granted') {
+        setError('Microphone access was blocked. Allow it in Android settings or type your search.');
+        return;
+      }
+      await NativeSpeech.removeAllListeners();
+      let latest = '';
+      let dispatched = false;
+      const finish = () => {
+        setIsListening(false);
+        if (latest && !dispatched) {
+          dispatched = true;
+          onFinalRef.current(latest);
+        }
+      };
+      await NativeSpeech.addListener('partialResults', (data) => {
+        latest = (data.matches?.[0] || '').trim();
+        setTranscript(latest);
+      });
+      await NativeSpeech.addListener('listeningState', (data) => {
+        if (data.status === 'stopped') finish();
+      });
+      setIsListening(true);
+      await NativeSpeech.start({ language: 'en-US', maxResults: 1, partialResults: true, popup: false });
+    } catch {
+      setIsListening(false);
+      setError('Voice recognition paused. You can type your search instead.');
+    }
+  }, []);
 
   const stopListening = useCallback(() => {
+    if (isNative) {
+      void NativeSpeech.stop().catch(() => {});
+      setIsListening(false);
+      return;
+    }
     try {
       recognitionRef.current?.stop();
     } catch {
@@ -61,6 +110,10 @@ export function useVoiceSearch(onFinalTranscript: (query: string) => void) {
   }, []);
 
   const startListening = useCallback(() => {
+    if (isNative) {
+      void startNative();
+      return;
+    }
     if (!speechCtor) {
       setError('Live microphone speech recognition is unavailable in this browser. Type or tap a quick voice prompt below.');
       return;
@@ -129,10 +182,14 @@ export function useVoiceSearch(onFinalTranscript: (query: string) => void) {
       setIsListening(false);
       setError('Could not start voice capture. Try again or type your search.');
     }
-  }, [speechCtor]);
+  }, [speechCtor, startNative]);
 
   useEffect(() => {
     return () => {
+      if (isNative) {
+        void NativeSpeech.stop().catch(() => {});
+        void NativeSpeech.removeAllListeners().catch(() => {});
+      }
       try {
         recognitionRef.current?.abort();
       } catch {

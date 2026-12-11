@@ -2,12 +2,9 @@ import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
-import dns from 'node:dns/promises';
-import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { XMLParser } from 'fast-xml-parser';
-import { createServer as createViteServer } from 'vite';
 import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
@@ -23,6 +20,7 @@ import {
   saveSpotifySession,
   type SpotifyProfileSummary,
 } from './server/oauthHelpers.ts';
+import { safeFetchExternal } from './server/netGuard.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,158 +82,6 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
 
 // Per-IP concurrent audio stream limiter
 const activeStreamsByIp = new Map<string, number>();
-
-function isPrivateOrReservedIPv4(ip: string): boolean {
-  const parts = ip.split('.').map((n) => Number.parseInt(n, 10));
-  if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
-    return true;
-  }
-  const [a, b] = parts;
-  if (a === 0) return true; // 0.0.0.0/8
-  if (a === 10) return true; // 10.0.0.0/8
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-  if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-  if (a === 192 && b === 0 && parts[2] === 0) return true; // 192.0.0.0/24
-  if (a === 192 && b === 0 && parts[2] === 2) return true; // TEST-NET-1
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16
-  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
-  if (a >= 224) return true; // Multicast & reserved 224.0.0.0+
-  return false;
-}
-
-function isPrivateOrReservedIP(ip: string): boolean {
-  const normalized = ip.toLowerCase();
-  if (net.isIPv4(normalized)) {
-    return isPrivateOrReservedIPv4(normalized);
-  }
-  if (net.isIPv6(normalized)) {
-    if (normalized === '::' || normalized === '::1') return true;
-    if (normalized.startsWith('::ffff:')) {
-      const mapped = normalized.slice(7);
-      if (net.isIPv4(mapped)) return isPrivateOrReservedIPv4(mapped);
-      return true;
-    }
-    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA fc00::/7
-    if (normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')) {
-      return true; // Link-local fe80::/10
-    }
-    if (normalized.startsWith('ff')) return true; // Multicast ff00::/8
-    return false;
-  }
-  return true;
-}
-
-async function validatePublicUrl(rawUrl: string): Promise<URL> {
-  if (typeof rawUrl !== 'string' || rawUrl.length > 2048) {
-    throw new Error('Invalid URL length.');
-  }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('Malformed URL.');
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Only HTTP and HTTPS links are supported.');
-  }
-
-  if (parsed.username || parsed.password) {
-    throw new Error('Embedded credentials in URLs are not allowed.');
-  }
-
-  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
-    throw new Error('Only standard web ports (80/443) are permitted.');
-  }
-
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === 'metadata.google.internal'
-  ) {
-    throw new Error('Local and internal hostnames are blocked.');
-  }
-
-  if (net.isIP(host)) {
-    if (isPrivateOrReservedIP(host)) {
-      throw new Error('Private or reserved IP targets are blocked.');
-    }
-    return parsed;
-  }
-
-  let resolved: Array<{ address: string; family: number }>;
-  try {
-    resolved = await dns.lookup(host, { all: true });
-  } catch {
-    throw new Error('Could not resolve target hostname.');
-  }
-
-  if (!resolved || resolved.length === 0) {
-    throw new Error('Target hostname returned no addresses.');
-  }
-
-  for (const record of resolved) {
-    if (isPrivateOrReservedIP(record.address)) {
-      throw new Error('Target resolves to a restricted network address.');
-    }
-  }
-
-  return parsed;
-}
-
-async function safeFetchExternal(
-  rawUrl: string,
-  options: { timeoutMs?: number; acceptHeader?: string } = {}
-): Promise<{ response: globalThis.Response; finalUrl: URL }> {
-  let currentUrl = await validatePublicUrl(rawUrl);
-  const maxRedirects = 3;
-
-  for (let hop = 0; hop <= maxRedirects; hop++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? FETCH_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(currentUrl.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'DriveCastAudio/1.0 (+https://drivecast.app)',
-          ...(options.acceptHeader ? { Accept: options.acceptHeader } : {}),
-        },
-      });
-
-      clearTimeout(timer);
-
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get('location');
-        if (!location) {
-          throw new Error('Redirect response missing Location header.');
-        }
-        if (hop === maxRedirects) {
-          throw new Error('Too many redirects.');
-        }
-        const nextResolved = new URL(location, currentUrl).toString();
-        currentUrl = await validatePublicUrl(nextResolved);
-        continue;
-      }
-
-      return { response, finalUrl: currentUrl };
-    } catch (err) {
-      clearTimeout(timer);
-      throw err;
-    }
-  }
-
-  throw new Error('Exceeded maximum redirect limit.');
-}
 
 function stripHtml(input: unknown): string {
   if (typeof input !== 'string') {
@@ -328,25 +174,31 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  const isProd = process.env.NODE_ENV === 'production';
 
   // Defensive security headers (compatible with AI Studio iframe & YouTube embed)
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (getAppUrl().startsWith('https://')) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader(
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://s.ytimg.com",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com data:",
+        "script-src 'self' https://www.youtube.com https://s.ytimg.com" + (isProd ? '' : " 'unsafe-inline'"),
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data:",
         "img-src 'self' data: blob: https://i.ytimg.com https://img.youtube.com https:",
-        "media-src 'self' blob: https: http:",
+        "media-src 'self' blob: https:",
         "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com",
-        "connect-src 'self' https: http: ws: wss:",
+        "connect-src 'self'" + (isProd ? '' : ' ws: wss:'),
         "object-src 'none'",
         "base-uri 'self'",
+        "form-action 'self' https://accounts.spotify.com",
       ].join('; ')
     );
     next();
@@ -354,17 +206,20 @@ async function startServer() {
 
   // Origin & CORS check for /api requests (supports same-origin and explicitly allowlisted Android WebView origins)
   const extraAllowedOrigins = new Set(getAllowedAppOrigins());
+  const appOrigin = new URL(getAppUrl()).origin;
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
       try {
         const parsedOrigin = new URL(origin);
-        const originHost = parsedOrigin.host;
-        const reqHost = (req.headers['x-forwarded-host'] as string) || req.headers.host || '';
-        const appUrlHost = process.env.APP_URL ? new URL(process.env.APP_URL).host : '';
+        // Compare full origins (scheme + host + port). The Host header is only used
+        // for same-origin dev setups; X-Forwarded-Host is client-controllable and is
+        // deliberately ignored.
         const isExtraAllowed = extraAllowedOrigins.has(parsedOrigin.origin);
+        const isAppOrigin = parsedOrigin.origin === appOrigin;
+        const isSameHost = !!req.headers.host && parsedOrigin.host === req.headers.host && !process.env.APP_URL;
 
-        if (originHost !== reqHost && originHost !== appUrlHost && !isExtraAllowed) {
+        if (!isAppOrigin && !isSameHost && !isExtraAllowed) {
           res.status(403).json({ error: 'Cross-origin API requests are not permitted.' });
           return;
         }
@@ -384,6 +239,9 @@ async function startServer() {
         res.status(403).json({ error: 'Invalid request origin.' });
         return;
       }
+    } else if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['sec-fetch-site'] === 'cross-site') {
+      res.status(403).json({ error: 'Cross-origin API requests are not permitted.' });
+      return;
     }
     next();
   });
@@ -412,6 +270,16 @@ async function startServer() {
     sameSite: (isHttpsApp ? 'none' : 'lax') as 'none' | 'lax',
     path: '/auth/callback',
   };
+
+  // The OAuth popup page carries one inline script; allow exactly that script via a nonce.
+  function oauthCallbackHtml(res: Response, success: boolean, errorMessage?: string): string {
+    const nonce = crypto.randomBytes(16).toString('base64');
+    res.setHeader(
+      'Content-Security-Policy',
+      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`
+    );
+    return renderOAuthCallbackHtml(success, errorMessage, nonce);
+  }
 
   const SPOTIFY_AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
   const SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -564,7 +432,7 @@ async function startServer() {
       res
         .status(400)
         .type('html')
-        .send(renderOAuthCallbackHtml(false, error || 'Invalid or expired OAuth state'));
+        .send(oauthCallbackHtml(res, false, error || 'Invalid or expired OAuth state'));
       return;
     }
 
@@ -574,7 +442,7 @@ async function startServer() {
       res
         .status(500)
         .type('html')
-        .send(renderOAuthCallbackHtml(false, 'Spotify server credentials are missing.'));
+        .send(oauthCallbackHtml(res, false, 'Spotify server credentials are missing.'));
       return;
     }
 
@@ -624,7 +492,7 @@ async function startServer() {
         ...BASE_COOKIE_OPTIONS,
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
-      res.type('html').send(renderOAuthCallbackHtml(true));
+      res.type('html').send(oauthCallbackHtml(res, true));
     } catch (err) {
       clearTimeout(timer);
       console.error('Spotify OAuth callback error:', err);
@@ -632,7 +500,7 @@ async function startServer() {
       res
         .status(500)
         .type('html')
-        .send(renderOAuthCallbackHtml(false, 'Could not complete Spotify sign-in.'));
+        .send(oauthCallbackHtml(res, false, 'Could not complete Spotify sign-in.'));
     }
   });
 
@@ -1275,6 +1143,8 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    // Loaded only in development so production start-up stays light.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -1285,8 +1155,18 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    // Hashed build assets are immutable; index.html must always revalidate.
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y', index: false })
+    );
+    app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ error: 'Not found.' });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
