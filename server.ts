@@ -27,6 +27,11 @@ import {
   stripHtml,
 } from './shared/media.ts';
 import { parsePodcastRss } from './shared/rss.ts';
+import {
+  SPOTIFY_NOT_OWNED_MESSAGE,
+  parseSpotifyPlaylistItems,
+  type RawPlaylistItems,
+} from './shared/spotify.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -508,6 +513,7 @@ async function startServer() {
           description?: string;
           owner?: { display_name?: string };
           tracks?: { total?: number };
+          items?: { total?: number };
           images?: Array<{ url?: string }>;
           external_urls?: { spotify?: string };
         } | null>;
@@ -520,7 +526,7 @@ async function startServer() {
           name: stripHtml(p.name) || 'Untitled Playlist',
           description: stripHtml(p.description).slice(0, 140),
           ownerName: stripHtml(p.owner?.display_name) || 'Spotify',
-          trackCount: typeof p.tracks?.total === 'number' ? p.tracks.total : 0,
+          trackCount: p.items?.total ?? p.tracks?.total ?? 0,
           imageUrl: sanitizeSafeHttpUrl(p.images?.[0]?.url),
           externalUrl: sanitizeSafeHttpUrl(p.external_urls?.spotify),
         }));
@@ -549,7 +555,7 @@ async function startServer() {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
-    const endpoint = `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=50&fields=items(track(id,name,duration_ms,preview_url,external_urls,artists(name),album(name,images)))`;
+    const endpoint = `https://api.spotify.com/v1/playlists/${playlistId}/items?limit=50&additional_types=track`;
 
     try {
       let spResp = await fetch(endpoint, {
@@ -576,51 +582,17 @@ async function startServer() {
         return;
       }
 
+      if (spResp.status === 403 || spResp.status === 404) {
+        res.status(403).json({ error: SPOTIFY_NOT_OWNED_MESSAGE });
+        return;
+      }
+
       if (!spResp.ok) {
         res.status(502).json({ error: 'Could not load playlist tracks from Spotify.' });
         return;
       }
 
-      const data = (await spResp.json()) as {
-        items?: Array<{
-          track?: {
-            id?: string;
-            name?: string;
-            duration_ms?: number;
-            preview_url?: string | null;
-            external_urls?: { spotify?: string };
-            artists?: Array<{ name?: string }>;
-            album?: { name?: string; images?: Array<{ url?: string }> };
-          } | null;
-        }>;
-      };
-
-      const tracks = (data.items || [])
-        .map((item, idx) => {
-          const t = item?.track;
-          if (!t || !t.id || !t.name) return null;
-          if (!/^[a-zA-Z0-9]{1,64}$/.test(t.id)) return null;
-
-          const artistNames = (t.artists || [])
-            .map((a) => stripHtml(a.name))
-            .filter(Boolean)
-            .join(', ');
-
-          return {
-            id: t.id,
-            title: stripHtml(t.name).slice(0, 160) || `Track ${idx + 1}`,
-            artist: artistNames.slice(0, 120) || 'Spotify Artist',
-            album: stripHtml(t.album?.name).slice(0, 120) || 'Spotify Playlist',
-            durationSeconds:
-              typeof t.duration_ms === 'number' && Number.isFinite(t.duration_ms)
-                ? Math.round(t.duration_ms / 1000)
-                : 0,
-            artworkUrl: sanitizeSafeHttpUrl(t.album?.images?.[0]?.url),
-            previewUrl: sanitizeSafeHttpUrl(t.preview_url),
-            spotifyUrl: sanitizeSafeHttpUrl(t.external_urls?.spotify),
-          };
-        })
-        .filter(Boolean);
+      const tracks = parseSpotifyPlaylistItems((await spResp.json()) as RawPlaylistItems);
 
       res.json({ tracks });
     } catch {
