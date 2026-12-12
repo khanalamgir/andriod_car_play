@@ -45,7 +45,8 @@ import {
   syncMediaSessionPosition,
 } from './services/mediaSession';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { apiUrl } from './utils/apiUrl';
+import { downloadAudio, playableAudioUrl, resolveYouTubeLink, searchYouTube } from './services/onlineSources';
+import { useLiveAccent } from './hooks/useLiveAccent';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { formatDuration, formatSourceLabel } from './utils/format';
@@ -92,7 +93,7 @@ function ViewLoading({ fullscreen = false }: { fullscreen?: boolean }) {
       role="status"
       className={
         fullscreen
-          ? 'fixed inset-0 z-50 grid place-items-center inset-safe bg-[#090B0E] text-[#A7B0BC]'
+          ? 'fixed inset-0 z-50 grid place-items-center inset-safe bg-[#070911] text-[#A7B0BC]'
           : 'grid min-h-[240px] place-items-center text-[#A7B0BC]'
       }
     >
@@ -224,6 +225,7 @@ export default function App() {
     () => tracks.find((t) => t.id === activeTrackId) || null,
     [tracks, activeTrackId]
   );
+  useLiveAccent(activeTrack?.artworkUrl, activeTrack?.sourceType);
 
   const isYouTubeOnlineMode = Boolean(
     activeTrack && activeTrack.sourceType === 'youtube' && !activeTrack.hasLocalAudioBlob
@@ -289,7 +291,7 @@ export default function App() {
         audio.src =
           activeTrack.sourceType === 'spotify'
             ? activeTrack.remoteAudioUrl
-            : apiUrl(`/api/audio/proxy?url=${encodeURIComponent(activeTrack.remoteAudioUrl)}`);
+            : playableAudioUrl(activeTrack.remoteAudioUrl);
         audio.playbackRate = playbackRate;
         if (isPlaying) {
           void audio.play().catch(() => setIsPlaying(false));
@@ -528,15 +530,7 @@ export default function App() {
     );
 
     try {
-      const response = await fetch(
-        apiUrl(`/api/audio/proxy?url=${encodeURIComponent(track.remoteAudioUrl)}`)
-      );
-      if (!response.ok) {
-        const errPayload = await response.json().catch(() => ({}));
-        throw new Error(errPayload.error || 'Download failed.');
-      }
-
-      const blob = await response.blob();
+      const blob = await downloadAudio(track.remoteAudioUrl);
       const quotaCheck = await enforceQuotaBeforeSave(
         blob.size,
         tracksRef.current,
@@ -607,14 +601,11 @@ export default function App() {
 
   const handleAddYouTubeLink = async (url: string): Promise<{ ok: boolean; error?: string }> => {
     try {
-      const res = await fetch(apiUrl('/api/youtube/resolve'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data.error || 'Could not resolve YouTube video.' };
+      let data: Awaited<ReturnType<typeof resolveYouTubeLink>>;
+      try {
+        data = await resolveYouTubeLink(url);
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Could not resolve YouTube video.' };
       }
 
       const id = `yt-${data.videoId}`;
@@ -648,18 +639,9 @@ export default function App() {
   const handleSearchYouTube = useCallback(
     async (query: string): Promise<{ results: YouTubeSearchResult[]; error?: string }> => {
       try {
-        const res = await fetch(apiUrl('/api/youtube/search'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          return { results: [], error: data.error || 'Could not search YouTube.' };
-        }
-        return { results: Array.isArray(data.results) ? data.results : [] };
-      } catch {
-        return { results: [], error: 'Network error searching YouTube.' };
+        return { results: await searchYouTube(query) };
+      } catch (err) {
+        return { results: [], error: err instanceof Error ? err.message : 'Could not search YouTube.' };
       }
     },
     []
@@ -882,7 +864,7 @@ export default function App() {
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-[#F5F7FA] flex flex-col">
+    <div className="min-h-screen live-backdrop text-[#F5F7FA] flex flex-col">
       {/* Persistent background <audio> engine */}
       <audio
         ref={audioRef}
@@ -929,7 +911,7 @@ export default function App() {
       )}
 
       {/* Desktop Top Bar (Strictly 3 zones: Wordmark — Nav Links — 1 Primary Action) */}
-      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 box-content pt-safe border-b border-white/[0.06] bg-[#090B0E]/95 backdrop-blur-md sticky top-0 z-30">
+      <header className="hidden lg:flex items-center justify-between gap-8 px-8 h-16 box-content pt-safe border-b border-white/[0.06] bg-[#070911]/60 backdrop-blur-xl sticky top-0 z-30">
         <a
           href="#library"
           onClick={(e) => {
@@ -955,7 +937,7 @@ export default function App() {
               onClick={() => setView(item.id)}
               className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
                 view === item.id
-                  ? 'text-[#1ED760] border-[#1ED760]'
+                  ? 'text-accent border-accent'
                   : 'text-zinc-400 border-transparent hover:text-white'
               }`}
             >
@@ -968,7 +950,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setView('car')}
-            className="min-h-[40px] flex items-center gap-2 rounded-full bg-[#33CCFF] px-5 py-2 text-xs font-bold text-[#090B0E] hover:bg-[#5CD6FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[40px] flex items-center gap-2 rounded-full bg-accent-2 px-5 py-2 text-xs font-bold text-[#070911] hover:bg-accent-2-hi transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <CarFront className="w-4 h-4" />
             <span>Drive Mode</span>
@@ -977,14 +959,14 @@ export default function App() {
       </header>
 
       {/* Mobile Compact Top App Bar (52px) */}
-      <header className="lg:hidden sticky top-0 z-30 h-[52px] box-content pt-safe px-4 flex items-center justify-between gap-3 bg-[#090B0E]/95 backdrop-blur-md border-b border-white/[0.06]">
+      <header className="lg:hidden sticky top-0 z-30 h-[52px] box-content pt-safe px-4 flex items-center justify-between gap-3 bg-[#070911]/55 backdrop-blur-xl border-b border-white/[0.06]">
         <span className="text-base font-bold font-display tracking-tight text-white truncate">
           DriveCast Audio
         </span>
         <button
           type="button"
           onClick={() => setView('car')}
-          className="min-h-[36px] flex items-center gap-1.5 rounded-full bg-[#33CCFF] px-4 text-xs font-bold text-[#090B0E] hover:bg-[#5CD6FF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[36px] flex items-center gap-1.5 rounded-full bg-accent-2 px-4 text-xs font-bold text-[#070911] hover:bg-accent-2-hi transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <CarFront className="w-3.5 h-3.5" />
           <span>Drive Mode</span>
@@ -1067,7 +1049,7 @@ export default function App() {
           {/* Full Spotify Now Playing Sidebar (Home only) */}
           {view === 'library' && (
             <aside className="lg:col-span-4 lg:sticky lg:top-24">
-              <div className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
+              <div className="rounded-2xl border border-white/[0.06] bg-[#0F1322] p-6 space-y-5">
                 {activeTrack ? (
                   <>
                     <CoverArt
@@ -1113,7 +1095,7 @@ export default function App() {
                         aria-label="Audio progress"
                         className="w-full ev-scrubber"
                         style={{
-                          background: `linear-gradient(to right, #1ED760 ${progressPct}%, #272B33 ${progressPct}%)`,
+                          background: `linear-gradient(to right, var(--dyn-accent) ${progressPct}%, #1D2441 ${progressPct}%)`,
                           borderRadius: '9999px',
                         }}
                       />
@@ -1135,13 +1117,13 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => togglePlay('player')}
-                        className="min-h-[56px] min-w-[56px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center hover:bg-[#3BE477] hover:scale-105 transition-all cursor-pointer shadow-lg"
+                        className="min-h-[56px] min-w-[56px] rounded-full bg-accent text-[#070911] flex items-center justify-center hover:bg-accent-hi hover:scale-105 transition-all cursor-pointer shadow-lg"
                         aria-label={isPlaying ? 'Pause' : 'Play'}
                       >
                         {isPlaying ? (
-                          <Pause className="w-6 h-6 fill-[#090B0E]" />
+                          <Pause className="w-6 h-6 fill-[#070911]" />
                         ) : (
-                          <Play className="w-6 h-6 fill-[#090B0E] ml-0.5" />
+                          <Play className="w-6 h-6 fill-[#070911] ml-0.5" />
                         )}
                       </button>
                       <button
@@ -1167,7 +1149,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={cycleSpeed}
-                        className="min-h-[38px] px-3 text-[#33CCFF] hover:text-[#5CD6FF] font-semibold cursor-pointer"
+                        className="min-h-[38px] px-3 text-accent-2 hover:text-accent-2-hi font-semibold cursor-pointer"
                       >
                         {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x
                       </button>
@@ -1223,11 +1205,11 @@ export default function App() {
         <div
           role="region"
           aria-label="Audio controls"
-          className="fixed bottom-[calc(60px+var(--sab))] lg:bottom-0 left-0 right-0 z-20 bg-[#14171B]/95 backdrop-blur-md border-t border-white/[0.08]"
+          className="fixed bottom-[calc(60px+var(--sab))] lg:bottom-0 left-0 right-0 z-20 accent-wash backdrop-blur-md border-t border-accent/25"
         >
-          <div className="h-[2px] w-full bg-[#242830]">
+          <div className="h-[2px] w-full bg-[#1B213C]">
             <div
-              className="h-full bg-[#1ED760] transition-[width] duration-200"
+              className="h-full bg-accent transition-[width] duration-200"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -1246,7 +1228,7 @@ export default function App() {
                 className="w-9 h-9 lg:w-10 lg:h-10 rounded-md shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-semibold text-white group-hover:text-[#1ED760] transition-colors truncate">
+                <p className="text-xs sm:text-sm font-semibold text-white group-hover:text-accent transition-colors truncate">
                   {activeTrack.title}
                 </p>
                 <p className="text-[11px] text-zinc-400 truncate">
@@ -1277,13 +1259,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => togglePlay('player')}
-                className="min-h-[40px] min-w-[40px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center hover:bg-[#3BE477] transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] rounded-full bg-accent text-[#070911] flex items-center justify-center hover:bg-accent-hi transition-colors cursor-pointer"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isPlaying ? (
-                  <Pause className="w-4 h-4 fill-[#090B0E]" />
+                  <Pause className="w-4 h-4 fill-[#070911]" />
                 ) : (
-                  <Play className="w-4 h-4 fill-[#090B0E] ml-0.5" />
+                  <Play className="w-4 h-4 fill-[#070911] ml-0.5" />
                 )}
               </button>
               <button
@@ -1312,7 +1294,7 @@ export default function App() {
       {view !== 'car' && (
         <nav
           aria-label="Mobile Navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#090B0E]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] box-content pb-safe"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#070911]/95 backdrop-blur-md border-t border-white/[0.06] grid grid-cols-4 h-[60px] box-content pb-safe"
         >
           {[
             { id: 'library' as AppView, label: 'Home', Icon: Home },
@@ -1327,7 +1309,7 @@ export default function App() {
                 type="button"
                 onClick={() => setView(id)}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                  active ? 'text-[#1ED760]' : 'text-zinc-400 hover:text-white'
+                  active ? 'text-accent' : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -1346,14 +1328,14 @@ export default function App() {
           role="status"
           className={`fixed bottom-[calc(5rem+var(--sab))] lg:bottom-20 right-4 z-50 max-w-sm rounded-full px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2 ${
             toast.kind === 'warning'
-              ? 'bg-amber-400 text-[#090B0E]'
-              : 'bg-[#181B20] border border-white/10 text-white'
+              ? 'bg-amber-400 text-[#070911]'
+              : 'bg-[#121628] border border-white/10 text-white'
           }`}
         >
           {toast.kind === 'warning' ? (
-            <AlertTriangle className="w-4 h-4 text-[#090B0E] shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-[#070911] shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-[#1ED760] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
           )}
           <span>{toast.message}</span>
         </div>

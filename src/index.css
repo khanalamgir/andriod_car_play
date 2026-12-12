@@ -1,6 +1,26 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Live accent: follows the playing track's artwork / source (see
+   useLiveAccent). Registered so colour changes animate smoothly. */
+@property --dyn-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ff5c8a;
+}
+
+@theme inline {
+  --color-accent: var(--dyn-accent);
+  --color-accent-hi: color-mix(in oklab, var(--dyn-accent) 82%, white);
+  --color-accent-2: #8b7cff;
+  --color-accent-2-hi: #a598ff;
+  --color-src-podcast: #b46cff;
+  --color-src-spotify: #1ed760;
+  --color-src-youtube: #ff4b4b;
+  --color-src-upload: #ffb443;
+  --color-src-studio: #4dd4ff;
+}
+
 @layer base {
   :root {
     --font-display: 'Outfit', system-ui, sans-serif;
@@ -16,7 +36,8 @@
 
   html {
     font-family: var(--font-sans);
-    background-color: #090b0e;
+    background-color: #070911;
+    transition: --dyn-accent 900ms ease;
     color: #f5f7fa;
     color-scheme: dark;
   }
@@ -67,7 +88,7 @@ input[type="range"].ev-scrubber::-webkit-slider-thumb {
   height: 14px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid #090b0e;
+  border: 2px solid #070911;
   margin-top: -4.5px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -75,7 +96,7 @@ input[type="range"].ev-scrubber::-webkit-slider-thumb {
 
 input[type="range"].ev-scrubber:hover::-webkit-slider-thumb {
   transform: scale(1.15);
-  background: #1ed760;
+  background: var(--dyn-accent);
 }
 
 input[type="range"].ev-scrubber-lg::-webkit-slider-runnable-track {
@@ -90,9 +111,38 @@ input[type="range"].ev-scrubber-lg::-webkit-slider-thumb {
   height: 24px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 3px solid #090b0e;
+  border: 3px solid #070911;
   margin-top: -7px;
-  box-shadow: 0 0 0 4px rgba(30, 215, 96, 0.25);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--dyn-accent) 30%, transparent);
+}
+
+/* Ambient glow behind the whole app, tinted by the live accent: the one
+   bold, moving element — everything else stays calm. */
+.live-backdrop {
+  background:
+    radial-gradient(120% 55% at 15% -8%, color-mix(in oklab, var(--dyn-accent) 44%, transparent), transparent 64%),
+    radial-gradient(90% 45% at 100% 8%, color-mix(in oklab, var(--color-accent-2) 28%, transparent), transparent 60%),
+    #070911;
+  background-attachment: fixed;
+}
+
+/* Gradient wash for cards that belong to the playing track. */
+.accent-wash {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--dyn-accent) 26%, #121628) 0%,
+    #121628 70%
+  );
+}
+
+/* Animated equaliser bars for "now playing" rows. */
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-bounce 900ms ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
