@@ -97,58 +97,109 @@ export interface YouTubeSearchHit {
   publishedText: string;
 }
 
-interface YtVideoRenderer {
-  videoId?: string;
-  title?: { runs?: Array<{ text?: string }> };
-  ownerText?: { runs?: Array<{ text?: string }> };
-  lengthText?: { simpleText?: string };
-  publishedTimeText?: { simpleText?: string };
+type YtText = { simpleText?: string; runs?: Array<{ text?: string }> } | undefined;
+
+function ytText(t: YtText): string {
+  if (!t) return '';
+  if (typeof t.simpleText === 'string') return t.simpleText;
+  return (t.runs || []).map((r) => r?.text || '').join('');
 }
 
-/** Extracts up to [limit] videos from a youtube.com/results HTML page. */
-export function parseYouTubeSearchHtml(html: string, limit = 12): YouTubeSearchHit[] {
-  const match = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
-  if (!match) return [];
-  let data: unknown;
-  try {
-    data = JSON.parse(match[1]);
-  } catch {
-    return [];
-  }
-  const sections =
-    (data as {
-      contents?: {
-        twoColumnSearchResultsRenderer?: {
-          primaryContents?: {
-            sectionListRenderer?: {
-              contents?: Array<{ itemSectionRenderer?: { contents?: Array<{ videoRenderer?: YtVideoRenderer }> } }>;
-            };
-          };
-        };
-      };
-    })?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+interface YtAnyVideo {
+  videoId?: string;
+  title?: YtText;
+  headline?: YtText;
+  ownerText?: YtText;
+  shortBylineText?: YtText;
+  longBylineText?: YtText;
+  lengthText?: YtText;
+  publishedTimeText?: YtText;
+}
 
+/**
+ * Walks any YouTube page/API JSON (desktop search, mobile search, or the
+ * youtubei search API) and collects video entries in document order.
+ */
+export function extractYouTubeHits(data: unknown, limit = 12): YouTubeSearchHit[] {
   const results: YouTubeSearchHit[] = [];
   const seen = new Set<string>();
-  for (const sec of sections) {
-    for (const item of sec?.itemSectionRenderer?.contents || []) {
-      const v = item?.videoRenderer;
-      if (!v || typeof v.videoId !== 'string' || !/^[a-zA-Z0-9_-]{11}$/.test(v.videoId)) continue;
-      if (seen.has(v.videoId)) continue;
-      seen.add(v.videoId);
-      const title = stripHtml(v.title?.runs?.map((r) => r.text || '').join('') || '');
-      if (!title) continue;
-      results.push({
-        videoId: v.videoId,
-        title: title.slice(0, 160),
-        author: (stripHtml(v.ownerText?.runs?.[0]?.text || '') || 'YouTube Creator').slice(0, 80),
-        durationSeconds: parseDurationToSeconds(v.lengthText?.simpleText || ''),
-        thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-        publishedText: stripHtml(v.publishedTimeText?.simpleText || '').slice(0, 32),
-      });
-      if (results.length >= limit) return results;
+  const stack: unknown[] = [data];
+  let visited = 0;
+  // Iterative depth-first walk, preserving order; bounded for safety.
+  while (stack.length && results.length < limit && visited < 400_000) {
+    const node = stack.pop();
+    visited++;
+    if (!node || typeof node !== 'object') continue;
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) stack.push(node[i]);
+      continue;
     }
+    const obj = node as Record<string, unknown>;
+    const v = (obj.videoRenderer || obj.videoWithContextRenderer || obj.compactVideoRenderer) as
+      | YtAnyVideo
+      | undefined;
+    if (v && typeof v === 'object') {
+      const id = v.videoId;
+      if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) && !seen.has(id)) {
+        const title = stripHtml(ytText(v.title) || ytText(v.headline));
+        if (title) {
+          seen.add(id);
+          results.push({
+            videoId: id,
+            title: title.slice(0, 160),
+            author: (
+              stripHtml(ytText(v.ownerText) || ytText(v.shortBylineText) || ytText(v.longBylineText)) ||
+              'YouTube Creator'
+            ).slice(0, 80),
+            durationSeconds: parseDurationToSeconds(ytText(v.lengthText)),
+            thumbnailUrl: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+            publishedText: stripHtml(ytText(v.publishedTimeText)).slice(0, 32),
+          });
+        }
+      }
+      continue;
+    }
+    const keys = Object.keys(obj);
+    for (let i = keys.length - 1; i >= 0; i--) stack.push(obj[keys[i]]);
   }
   return results;
+}
+
+function decodeJsString(body: string): string {
+  // Single pass so an escaped backslash is never re-read as the start of another escape.
+  const simple: Record<string, string> = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', '0': '\0' };
+  return body.replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[\s\S])/g, (_, e: string) => {
+    if (e.length === 3 && e[0] === 'x') return String.fromCharCode(parseInt(e.slice(1), 16));
+    if (e.length === 5 && e[0] === 'u') return String.fromCharCode(parseInt(e.slice(1), 16));
+    return simple[e] ?? e;
+  });
+}
+
+/**
+ * Extracts up to [limit] videos from a youtube.com or m.youtube.com results
+ * page. Desktop pages embed `var ytInitialData = {...};`, mobile pages embed it
+ * as an escaped string: `var ytInitialData = '\x7b...';`.
+ */
+export function parseYouTubeSearchHtml(html: string, limit = 12): YouTubeSearchHit[] {
+  let data: unknown = null;
+  const obj = html.match(/ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/);
+  if (obj) {
+    try {
+      data = JSON.parse(obj[1]);
+    } catch {
+      data = null;
+    }
+  }
+  if (!data) {
+    const str = html.match(/ytInitialData\s*=\s*'((?:[^'\\]|\\.)*)'/);
+    if (str) {
+      try {
+        data = JSON.parse(decodeJsString(str[1]));
+      } catch {
+        data = null;
+      }
+    }
+  }
+  return data ? extractYouTubeHits(data, limit) : [];
 }
 
