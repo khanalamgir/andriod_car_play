@@ -1,11 +1,37 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Live accent: follows the playing track's artwork / source (see useLiveAccent).
+   Registered so colour changes animate smoothly. */
+@property --dyn-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ff5c8a;
+}
+
+@theme inline {
+  --color-accent: var(--dyn-accent);
+  --color-accent-hi: color-mix(in oklab, var(--dyn-accent) 82%, white);
+  --color-accent-2: #8b7cff;
+  --color-accent-2-hi: #a598ff;
+  --color-src-podcast: #b46cff;
+  --color-src-spotify: #1ed760;
+  --color-src-youtube: #ff4b4b;
+  --color-src-upload: #ffb443;
+  --color-src-studio: #4dd4ff;
+}
+
 @layer base {
   :root {
     --font-display: 'Outfit', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    /* Safe areas: the Android app injects --safe-area-inset-* (Capacitor SystemBars,
+       insetsHandling "css"); browsers fall back to env(). */
+    --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+    --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   }
 
   html {
@@ -13,11 +39,11 @@
     background-color: #f4f6f9;
     color: #0f172a;
     color-scheme: light;
-    transition: background-color 180ms ease, color 180ms ease;
+    transition: --dyn-accent 900ms ease, background-color 180ms ease, color 180ms ease;
   }
 
   html.dark {
-    background-color: #090b0e;
+    background-color: #070911;
     color: #f5f7fa;
     color-scheme: dark;
   }
@@ -38,11 +64,24 @@
   }
 }
 
+.pt-safe {
+  padding-top: var(--sat);
+}
 .pb-safe {
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  padding-bottom: var(--sab);
+}
+.px-safe {
+  padding-left: var(--sal);
+  padding-right: var(--sar);
 }
 
-/* Spotify-inspired crisp progress scrubbers (light & dark compatible) */
+/* Full-screen layers (Drive Mode, sheets) keep their content clear of the
+   status bar, navigation bar and camera cutout. */
+.inset-safe {
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
+}
+
+/* Crisp progress scrubbers supporting Light, Dark (#070911 obsidian), and Dim */
 input[type="range"].ev-scrubber {
   -webkit-appearance: none;
   appearance: none;
@@ -70,13 +109,13 @@ input[type="range"].ev-scrubber::-webkit-slider-thumb {
 
 html.dark input[type="range"].ev-scrubber::-webkit-slider-thumb {
   background: #ffffff;
-  border: 2px solid #090b0e;
+  border: 2px solid #070911;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
 input[type="range"].ev-scrubber:hover::-webkit-slider-thumb {
   transform: scale(1.15);
-  background: #1ed760;
+  background: var(--dyn-accent);
 }
 
 input[type="range"].ev-scrubber-lg::-webkit-slider-runnable-track {
@@ -93,13 +132,65 @@ input[type="range"].ev-scrubber-lg::-webkit-slider-thumb {
   background: #0f172a;
   border: 3px solid #ffffff;
   margin-top: -7px;
-  box-shadow: 0 0 0 4px rgba(30, 215, 96, 0.25);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--dyn-accent) 30%, transparent);
 }
 
 html.dark input[type="range"].ev-scrubber-lg::-webkit-slider-thumb {
   background: #ffffff;
-  border: 3px solid #090b0e;
-  box-shadow: 0 0 0 4px rgba(30, 215, 96, 0.25);
+  border: 3px solid #070911;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--dyn-accent) 30%, transparent);
+}
+
+/* Ambient glow behind the app, tinted by --dyn-accent in dark mode; crisp daylight gradient in light mode. */
+.live-backdrop {
+  background:
+    radial-gradient(120% 55% at 15% -8%, color-mix(in oklab, var(--dyn-accent) 16%, transparent), transparent 64%),
+    radial-gradient(90% 45% at 100% 8%, color-mix(in oklab, var(--color-accent-2) 12%, transparent), transparent 60%),
+    #f4f6f9;
+  background-attachment: fixed;
+}
+
+html.dark .live-backdrop {
+  background:
+    radial-gradient(120% 55% at 15% -8%, color-mix(in oklab, var(--dyn-accent) 44%, transparent), transparent 64%),
+    radial-gradient(90% 45% at 100% 8%, color-mix(in oklab, var(--color-accent-2) 28%, transparent), transparent 60%),
+    #070911;
+  background-attachment: fixed;
+}
+
+html.dim .live-backdrop {
+  background:
+    radial-gradient(120% 55% at 15% -8%, color-mix(in oklab, var(--dyn-accent) 28%, transparent), transparent 64%),
+    radial-gradient(90% 45% at 100% 8%, color-mix(in oklab, var(--color-accent-2) 18%, transparent), transparent 60%),
+    #040507;
+  background-attachment: fixed;
+}
+
+/* Gradient wash for cards / bottom ribbon belonging to the playing track. */
+.accent-wash {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--dyn-accent) 18%, #ffffff) 0%,
+    #ffffff 72%
+  );
+}
+
+html.dark .accent-wash {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--dyn-accent) 26%, #121628) 0%,
+    #121628 70%
+  );
+}
+
+/* Animated equaliser bars for "now playing" rows. */
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar {
+  transform-origin: bottom;
+  animation: eq-bounce 900ms ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

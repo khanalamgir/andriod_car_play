@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { apiFetch } from '../utils/apiUrl';
+import { isNativeApp } from '../services/onlineSources';
+import { getSpotifyAccessTokenNative } from '../services/spotifyNative';
 
 export type SpotifyPlaybackMode = 'none' | 'sdk' | 'embed';
 
@@ -154,6 +156,14 @@ export const SpotifyPlayerBridge: React.FC<SpotifyPlayerBridgeProps> = ({
 
   const fetchSdkAccessToken = async (): Promise<string | null> => {
     try {
+      if (isNativeApp) {
+        const nativeToken = await getSpotifyAccessTokenNative();
+        if (nativeToken) {
+          sdkTokenRef.current = nativeToken;
+          return nativeToken;
+        }
+        return null;
+      }
       const resp = await apiFetch('/api/auth/token');
       if (!resp.ok) return null;
       const data = (await resp.json()) as { accessToken?: string };

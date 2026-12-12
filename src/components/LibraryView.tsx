@@ -87,7 +87,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Queue Header (Shows Queue Directly) */}
+      {/* Queue Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight text-balance">
@@ -101,13 +101,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         <button
           type="button"
           onClick={onOpenSources}
-          className="min-h-[40px] px-4 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#181B20] text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:border-slate-400 dark:hover:border-white/35 transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+          className="min-h-[40px] px-4 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#121628] text-xs font-semibold text-slate-800 dark:text-zinc-200 hover:border-slate-400 dark:hover:border-white/35 transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
         >
           Add from Library
         </button>
       </div>
 
-      {/* Filter Tabs + Compact Search */}
+      {/* Filter Tabs + Search Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {filterButtons.map((tab) => (
@@ -117,8 +117,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               onClick={() => setFilter(tab.id)}
               className={`min-h-[36px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 filter === tab.id
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-[#090B0E]'
-                  : 'bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-[#23272F] hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-[#070911]'
+                  : 'bg-white dark:bg-[#121628] border border-slate-200 dark:border-transparent text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-[#1A213B] hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {tab.label}
@@ -134,14 +134,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter queue..."
             aria-label="Filter queue"
-            className="w-full min-h-[40px] rounded-full border border-slate-300 dark:border-white/[0.08] bg-white dark:bg-[#181B20] pl-10 pr-4 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
+            className="w-full min-h-[40px] rounded-full border border-slate-300 dark:border-white/[0.08] bg-white dark:bg-[#121628] pl-10 pr-4 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-slate-400 dark:focus:border-white/30"
           />
         </div>
       </div>
 
       {/* Queue Rows */}
       {filteredTracks.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#14171B] border border-slate-200 dark:border-white/[0.06] p-10 text-center space-y-4">
+        <div className="rounded-2xl bg-white dark:bg-[#0F1322] border border-slate-200 dark:border-white/[0.06] p-10 text-center space-y-4">
           <p className="text-sm font-medium text-slate-700 dark:text-zinc-200">
             {offlineOnlyMode
               ? 'No cached offline tracks match this filter.'
@@ -150,13 +150,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           <button
             type="button"
             onClick={onOpenSources}
-            className="inline-flex min-h-[44px] items-center rounded-full bg-[#1ED760] px-6 text-xs font-semibold text-[#090B0E] hover:bg-[#3BE477] transition-colors cursor-pointer"
+            className="inline-flex min-h-[44px] items-center rounded-full bg-accent px-6 text-xs font-semibold text-[#070911] hover:bg-accent-hi transition-colors cursor-pointer"
           >
             Open Library
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-slate-200 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#14171B] p-2">
+        <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#0F1322] p-2">
           {filteredTracks.map((track, index) => {
             const isActive = track.id === activeTrackId;
             const unavailableOffline = !isOnline && !track.hasLocalAudioBlob;
@@ -166,19 +166,36 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 key={track.id}
                 className={`group flex items-center gap-3.5 py-2.5 px-3 rounded-xl transition-colors ${
                   isActive
-                    ? 'bg-emerald-50 dark:bg-[#1C2026]'
-                    : 'hover:bg-slate-50 dark:hover:bg-[#181B20]'
+                    ? 'accent-wash ring-1 ring-accent/35'
+                    : 'hover:bg-slate-50 dark:hover:bg-[#151A2F]/80'
                 }`}
               >
-                <span
-                  className={`hidden sm:inline-block w-5 text-center text-xs font-mono shrink-0 ${
-                    isActive
-                      ? 'text-emerald-600 dark:text-[#1ED760] font-semibold'
-                      : 'text-slate-400 dark:text-zinc-500'
-                  }`}
-                >
-                  {index + 1}
-                </span>
+                {isActive && isPlaying ? (
+                  <span
+                    className="hidden sm:flex w-5 h-4 items-end justify-center gap-[2px] shrink-0"
+                    aria-hidden="true"
+                  >
+                    <span className="w-[2.5px] h-full bg-slate-900 dark:bg-accent rounded-full eq-bar" />
+                    <span
+                      className="w-[2.5px] h-full bg-slate-900 dark:bg-accent rounded-full eq-bar"
+                      style={{ animationDelay: '220ms' }}
+                    />
+                    <span
+                      className="w-[2.5px] h-full bg-slate-900 dark:bg-accent rounded-full eq-bar"
+                      style={{ animationDelay: '440ms' }}
+                    />
+                  </span>
+                ) : (
+                  <span
+                    className={`hidden sm:inline-block w-5 text-center text-xs font-mono shrink-0 ${
+                      isActive
+                        ? 'text-slate-900 dark:text-accent font-semibold'
+                        : 'text-slate-400 dark:text-zinc-500'
+                    }`}
+                  >
+                    {index + 1}
+                  </span>
+                )}
 
                 <button
                   type="button"
@@ -199,7 +216,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     }`}
                   >
                     {isActive && isPlaying ? (
-                      <Pause className="w-4 h-4 text-[#1ED760] fill-[#1ED760]" />
+                      <Pause className="w-4 h-4 text-accent fill-accent" />
                     ) : (
                       <Play className="w-4 h-4 text-white fill-white ml-0.5" />
                     )}
@@ -215,7 +232,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   <p
                     className={`text-sm font-medium truncate ${
                       isActive
-                        ? 'text-emerald-600 dark:text-[#1ED760]'
+                        ? 'text-slate-900 dark:text-accent font-semibold'
                         : 'text-slate-900 dark:text-white'
                     }`}
                   >
@@ -228,7 +245,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                     <span
                       className={
                         track.hasLocalAudioBlob
-                          ? 'text-emerald-600 dark:text-[#1ED760]'
+                          ? 'text-emerald-600 dark:text-accent font-medium'
                           : 'text-slate-500 dark:text-zinc-400'
                       }
                     >
@@ -244,7 +261,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       type="button"
                       onClick={() => onDownloadTrack(track)}
                       disabled={track.offlineStatus === 'downloading' || !isOnline}
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-emerald-600 dark:text-[#1ED760] hover:bg-slate-200 dark:hover:bg-white/10 transition-colors disabled:opacity-40 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-700 dark:text-accent hover:bg-slate-200 dark:hover:bg-white/10 transition-colors disabled:opacity-40 cursor-pointer"
                       title="Download offline"
                       aria-label={`Download ${track.title} offline`}
                     >
@@ -280,7 +297,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       href={track.spotifyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-[#1ED760] hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-500 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-src-spotify hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
                       title="Open in Spotify"
                       aria-label={`Open ${track.title} in Spotify`}
                     >
@@ -291,7 +308,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   {track.hasLocalAudioBlob && (
                     <>
                       <span
-                        className="hidden sm:flex min-h-[44px] min-w-[32px] items-center justify-center text-emerald-600 dark:text-[#1ED760]"
+                        className="hidden sm:flex min-h-[44px] min-w-[32px] items-center justify-center text-emerald-600 dark:text-accent"
                         title="Cached offline"
                       >
                         <Check className="w-4 h-4" />
@@ -301,7 +318,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                         onClick={() => onTogglePin(track.id)}
                         className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
                           track.pinned
-                            ? 'text-emerald-600 dark:text-[#1ED760]'
+                            ? 'text-emerald-600 dark:text-accent'
                             : 'text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white'
                         }`}
                         title={track.pinned ? 'Pinned' : 'Pin offline track'}

@@ -4,7 +4,6 @@ import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { XMLParser } from 'fast-xml-parser';
 import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
@@ -24,6 +23,18 @@ import {
   type SpotifyProfileSummary,
 } from './server/oauthHelpers.ts';
 import { safeFetchExternal } from './server/netGuard.ts';
+import {
+  extractYouTubeVideoId,
+  parseYouTubeSearchHtml,
+  sanitizeSafeHttpUrl,
+  stripHtml,
+} from './shared/media.ts';
+import { parsePodcastRss } from './shared/rss.ts';
+import {
+  SPOTIFY_NOT_OWNED_MESSAGE,
+  parseSpotifyPlaylistItems,
+  type RawPlaylistItems,
+} from './shared/spotify.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -85,93 +96,6 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
 
 // Per-IP concurrent audio stream limiter
 const activeStreamsByIp = new Map<string, number>();
-
-function stripHtml(input: unknown): string {
-  if (typeof input !== 'string') {
-    if (typeof input === 'number') return String(input);
-    return '';
-  }
-  return input
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function parseDurationToSeconds(raw: unknown): number {
-  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) {
-    return Math.floor(raw);
-  }
-  if (typeof raw !== 'string') return 0;
-  const trimmed = raw.trim();
-  if (/^\d+$/.test(trimmed)) {
-    return Number.parseInt(trimmed, 10);
-  }
-  const parts = trimmed.split(':').map((p) => Number.parseInt(p, 10));
-  if (parts.some((n) => Number.isNaN(n) || n < 0)) return 0;
-  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-  if (parts.length === 2) return parts[0] * 60 + parts[1];
-  return 0;
-}
-
-function sanitizeSafeHttpUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  try {
-    const u = new URL(raw.trim());
-    if (u.protocol === 'https:' || u.protocol === 'http:') {
-      return u.toString();
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function extractYouTubeVideoId(rawUrl: string): string | null {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return null;
-  }
-
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return null;
-  }
-
-  const host = parsed.hostname.toLowerCase();
-  const allowedHosts = new Set([
-    'youtube.com',
-    'www.youtube.com',
-    'm.youtube.com',
-    'music.youtube.com',
-    'youtu.be',
-  ]);
-  if (!allowedHosts.has(host)) {
-    return null;
-  }
-
-  let candidate = '';
-  if (host === 'youtu.be') {
-    candidate = parsed.pathname.replace(/^\//, '').split('/')[0] || '';
-  } else if (parsed.pathname.startsWith('/shorts/') || parsed.pathname.startsWith('/live/')) {
-    candidate = parsed.pathname.split('/')[2] || '';
-  } else if (parsed.pathname.startsWith('/embed/')) {
-    candidate = parsed.pathname.split('/')[2] || '';
-  } else {
-    candidate = parsed.searchParams.get('v') || '';
-  }
-
-  if (/^[a-zA-Z0-9_-]{11}$/.test(candidate)) {
-    return candidate;
-  }
-  return null;
-}
 
 async function startServer() {
   const app = express();
@@ -684,6 +608,7 @@ async function startServer() {
           description?: string;
           owner?: { display_name?: string };
           tracks?: { total?: number };
+          items?: { total?: number };
           images?: Array<{ url?: string }>;
           external_urls?: { spotify?: string };
         } | null>;
@@ -696,7 +621,7 @@ async function startServer() {
           name: stripHtml(p.name) || 'Untitled Playlist',
           description: stripHtml(p.description).slice(0, 140),
           ownerName: stripHtml(p.owner?.display_name) || 'Spotify',
-          trackCount: typeof p.tracks?.total === 'number' ? p.tracks.total : 0,
+          trackCount: p.items?.total ?? p.tracks?.total ?? 0,
           imageUrl: sanitizeSafeHttpUrl(p.images?.[0]?.url),
           externalUrl: sanitizeSafeHttpUrl(p.external_urls?.spotify),
         }));
@@ -708,7 +633,7 @@ async function startServer() {
     }
   });
 
-  // 6. Fetch Tracks from a Specific Spotify Playlist
+  // 6. Fetch Tracks from a Specific Spotify Playlist (Feb 2026 /items endpoint + legacy shape fallback)
   app.get('/api/spotify/playlists/:playlistId/tracks', spotifyLimiter, async (req, res) => {
     const playlistId = typeof req.params['playlistId'] === 'string' ? req.params['playlistId'] : '';
     if (!/^[a-zA-Z0-9]{1,64}$/.test(playlistId)) {
@@ -725,7 +650,7 @@ async function startServer() {
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
-    const endpoint = `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=50&fields=items(track(id,name,duration_ms,preview_url,external_urls,artists(name),album(name,images)))`;
+    const endpoint = `https://api.spotify.com/v1/playlists/${playlistId}/items?limit=50&additional_types=track`;
 
     try {
       let spResp = await fetch(endpoint, {
@@ -752,59 +677,20 @@ async function startServer() {
         return;
       }
 
+      if (spResp.status === 403 || spResp.status === 404) {
+        res.status(403).json({ error: SPOTIFY_NOT_OWNED_MESSAGE });
+        return;
+      }
+
       if (!spResp.ok) {
         const errBody = (await spResp.json().catch(() => ({}))) as {
           error?: { message?: string };
         };
-        const msg =
-          spResp.status === 403
-            ? 'Spotify restricted access to this playlist (Spotify editorial playlists are blocked for Development Mode apps).'
-            : errBody.error?.message || 'Could not load playlist tracks from Spotify.';
-        res.status(spResp.status === 403 ? 403 : 502).json({ error: msg });
+        res.status(502).json({ error: errBody.error?.message || 'Could not load playlist tracks from Spotify.' });
         return;
       }
 
-      const data = (await spResp.json()) as {
-        items?: Array<{
-          track?: {
-            id?: string;
-            name?: string;
-            duration_ms?: number;
-            preview_url?: string | null;
-            external_urls?: { spotify?: string };
-            artists?: Array<{ name?: string }>;
-            album?: { name?: string; images?: Array<{ url?: string }> };
-          } | null;
-        }>;
-      };
-
-      const tracks = (data.items || [])
-        .map((item, idx) => {
-          const t = item?.track;
-          if (!t || !t.id || !t.name) return null;
-          if (!/^[a-zA-Z0-9]{1,64}$/.test(t.id)) return null;
-
-          const artistNames = (t.artists || [])
-            .map((a) => stripHtml(a.name))
-            .filter(Boolean)
-            .join(', ');
-
-          return {
-            id: t.id,
-            title: stripHtml(t.name).slice(0, 160) || `Track ${idx + 1}`,
-            artist: artistNames.slice(0, 120) || 'Spotify Artist',
-            album: stripHtml(t.album?.name).slice(0, 120) || 'Spotify Playlist',
-            durationSeconds:
-              typeof t.duration_ms === 'number' && Number.isFinite(t.duration_ms)
-                ? Math.round(t.duration_ms / 1000)
-                : 0,
-            artworkUrl: sanitizeSafeHttpUrl(t.album?.images?.[0]?.url),
-            previewUrl: sanitizeSafeHttpUrl(t.preview_url),
-            spotifyUrl: sanitizeSafeHttpUrl(t.external_urls?.spotify),
-          };
-        })
-        .filter(Boolean);
-
+      const tracks = parseSpotifyPlaylistItems((await spResp.json()) as RawPlaylistItems);
       res.json({ tracks });
     } catch {
       clearTimeout(timer);
@@ -864,73 +750,13 @@ async function startServer() {
       }
 
       const xmlText = Buffer.concat(chunks).toString('utf8');
-
-      // Block DOCTYPE / ENTITY declarations to prevent XML entity bombs
-      if (/<!DOCTYPE|<!ENTITY/i.test(xmlText.slice(0, 4096))) {
-        res.status(400).json({ error: 'Feed contains unsupported XML entity declarations.' });
-        return;
+      try {
+        res.json(parsePodcastRss(xmlText));
+      } catch (parseErr) {
+        res.status(422).json({
+          error: parseErr instanceof Error ? parseErr.message : 'Invalid podcast RSS feed.',
+        });
       }
-
-      const parser = new XMLParser({
-        ignoreAttributes: false,
-        attributeNamePrefix: '@_',
-        processEntities: false,
-        trimValues: true,
-      });
-
-      const doc = parser.parse(xmlText);
-      const channel = doc?.rss?.channel;
-      if (!channel) {
-        res.status(422).json({ error: 'Could not locate an RSS podcast channel in this feed.' });
-        return;
-      }
-
-      const showTitle = stripHtml(channel.title) || 'Untitled Podcast';
-      const showAuthor = stripHtml(channel['itunes:author'] || channel.author || showTitle);
-      const showImage =
-        sanitizeSafeHttpUrl(channel['itunes:image']?.['@_href']) ||
-        sanitizeSafeHttpUrl(channel.image?.url) ||
-        null;
-
-      const rawItems = Array.isArray(channel.item) ? channel.item : channel.item ? [channel.item] : [];
-      const episodes = rawItems
-        .slice(0, 30)
-        .map((item: Record<string, unknown>, idx: number) => {
-          const enclosure = item.enclosure as Record<string, unknown> | undefined;
-          const rawAudioUrl = enclosure?.['@_url'];
-          const audioUrl = sanitizeSafeHttpUrl(rawAudioUrl);
-          if (!audioUrl) return null;
-
-          const itemImage =
-            sanitizeSafeHttpUrl((item['itunes:image'] as Record<string, unknown> | undefined)?.['@_href']) ||
-            showImage;
-
-          const guidRaw =
-            typeof item.guid === 'string'
-              ? item.guid
-              : (item.guid as Record<string, unknown> | undefined)?.['#text'];
-
-          return {
-            id: `rss-${Buffer.from(`${guidRaw || audioUrl}-${idx}`).toString('base64url').slice(0, 18)}`,
-            title: stripHtml(item.title) || `Episode ${idx + 1}`,
-            author: stripHtml(item['itunes:author']) || showAuthor,
-            showTitle,
-            description: stripHtml(item.description || item['itunes:summary']).slice(0, 240),
-            audioUrl,
-            artworkUrl: itemImage,
-            durationSeconds: parseDurationToSeconds(item['itunes:duration']),
-            publishedAt: stripHtml(item.pubDate).slice(0, 32),
-            byteLengthEstimate: Number.parseInt(String(enclosure?.['@_length'] || '0'), 10) || 0,
-          };
-        })
-        .filter(Boolean);
-
-      res.json({
-        showTitle,
-        showAuthor,
-        artworkUrl: showImage,
-        episodes,
-      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to fetch podcast feed.';
       res.status(400).json({ error: message });
@@ -1037,80 +863,7 @@ async function startServer() {
       }
 
       const html = Buffer.concat(chunks).toString('utf8');
-      const match = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
-      if (!match) {
-        res.json({ results: [] });
-        return;
-      }
-
-      const data = JSON.parse(match[1]) as {
-        contents?: {
-          twoColumnSearchResultsRenderer?: {
-            primaryContents?: {
-              sectionListRenderer?: {
-                contents?: Array<{
-                  itemSectionRenderer?: {
-                    contents?: Array<{
-                      videoRenderer?: {
-                        videoId?: string;
-                        title?: { runs?: Array<{ text?: string }> };
-                        ownerText?: { runs?: Array<{ text?: string }> };
-                        lengthText?: { simpleText?: string };
-                        publishedTimeText?: { simpleText?: string };
-                      };
-                    }>;
-                  };
-                }>;
-              };
-            };
-          };
-        };
-      };
-
-      const sections =
-        data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
-
-      const results: Array<{
-        videoId: string;
-        title: string;
-        author: string;
-        durationSeconds: number;
-        thumbnailUrl: string;
-        publishedText: string;
-      }> = [];
-
-      const seen = new Set<string>();
-
-      for (const sec of sections) {
-        const items = sec?.itemSectionRenderer?.contents || [];
-        for (const item of items) {
-          const v = item?.videoRenderer;
-          if (!v || typeof v.videoId !== 'string') continue;
-          if (!/^[a-zA-Z0-9_-]{11}$/.test(v.videoId)) continue;
-          if (seen.has(v.videoId)) continue;
-          seen.add(v.videoId);
-
-          const title = stripHtml(v.title?.runs?.map((r) => r.text || '').join('') || '');
-          if (!title) continue;
-
-          const author = stripHtml(v.ownerText?.runs?.[0]?.text || '') || 'YouTube Creator';
-          const durationSeconds = parseDurationToSeconds(v.lengthText?.simpleText || '');
-          const publishedText = stripHtml(v.publishedTimeText?.simpleText || '').slice(0, 32);
-
-          results.push({
-            videoId: v.videoId,
-            title: title.slice(0, 160),
-            author: author.slice(0, 80),
-            durationSeconds,
-            thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-            publishedText,
-          });
-
-          if (results.length >= 12) break;
-        }
-        if (results.length >= 12) break;
-      }
-
+      const results = parseYouTubeSearchHtml(html, 12);
       res.json({ results });
     } catch {
       clearTimeout(timer);

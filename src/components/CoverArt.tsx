@@ -28,14 +28,18 @@ export const CoverArt: React.FC<CoverArtProps> = ({ src, alt, sourceType, classN
 
     const iconTint =
       sourceType === 'spotify'
-        ? 'text-emerald-600 dark:text-[#1ED760]'
+        ? 'text-emerald-600 dark:text-src-spotify'
         : sourceType === 'youtube'
-          ? 'text-sky-600 dark:text-[#33CCFF]'
-          : 'text-slate-500 dark:text-zinc-300';
+          ? 'text-rose-600 dark:text-src-youtube'
+          : sourceType === 'podcast'
+            ? 'text-violet-600 dark:text-src-podcast'
+            : sourceType === 'upload'
+              ? 'text-amber-600 dark:text-src-upload'
+              : 'text-slate-600 dark:text-accent';
 
     return (
       <div
-        className={`flex items-center justify-center bg-slate-100 dark:bg-gradient-to-br dark:from-[#232830] dark:via-[#171A1F] dark:to-[#101216] ${iconTint} border border-slate-200 dark:border-white/[0.06] ${className}`}
+        className={`flex items-center justify-center bg-slate-100 dark:bg-gradient-to-br dark:from-[#1B213C] dark:via-[#121628] dark:to-[#0C0F1B] ${iconTint} border border-slate-200 dark:border-white/[0.08] ${className}`}
         aria-label={alt}
       >
         <Icon className="w-1/3 h-1/3 stroke-[1.75]" />
@@ -49,7 +53,7 @@ export const CoverArt: React.FC<CoverArtProps> = ({ src, alt, sourceType, classN
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`object-cover bg-slate-100 dark:bg-[#181B20] ${className}`}
+      className={`object-cover bg-slate-100 dark:bg-[#121628] ${className}`}
     />
   );
 };

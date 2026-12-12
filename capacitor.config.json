@@ -3,11 +3,19 @@
   "appName": "DriveCast Audio",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "hostname": "app.drivecast.audio"
   },
   "android": {
-    "backgroundColor": "#090B0E",
+    "backgroundColor": "#070911",
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
   }
 }

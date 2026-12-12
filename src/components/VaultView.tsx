@@ -60,19 +60,19 @@ export const VaultView: React.FC<VaultViewProps> = ({
           type="button"
           onClick={onClearUnpinned}
           disabled={!cachedTracks.some((t) => !t.pinned)}
-          className="min-h-[40px] px-4 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#181B20] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-500/50 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+          className="min-h-[40px] px-4 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#121628] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-500/50 transition-colors disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
         >
           Clear Unpinned
         </button>
       </div>
 
       {/* Quota Summary */}
-      <section className="rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#14171B] p-6 space-y-5">
+      <section className="rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#0F1322] p-6 space-y-5">
         <div className="space-y-2">
-          <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#242830] overflow-hidden">
+          <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-[#1B213C] overflow-hidden">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
-                usedRatio > 90 ? 'bg-amber-400' : 'bg-[#1ED760]'
+                usedRatio > 90 ? 'bg-amber-400' : 'bg-accent'
               }`}
               style={{ width: `${usedRatio}%` }}
             />
@@ -85,7 +85,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-3 border-t border-slate-200 dark:border-white/[0.06]">
           <span className="text-sm text-slate-800 dark:text-zinc-200">Storage Limit</span>
-          <div className="flex items-center gap-1 rounded-full bg-slate-100 dark:bg-[#1C2026] p-1 overflow-x-auto">
+          <div className="flex items-center gap-1 rounded-full bg-slate-100 dark:bg-[#151A2F] p-1 overflow-x-auto">
             {CAP_OPTIONS.map((opt) => (
               <button
                 key={opt.label}
@@ -95,7 +95,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 }
                 className={`min-h-[34px] px-3.5 rounded-full text-xs font-mono transition-colors cursor-pointer whitespace-nowrap ${
                   quotaSettings.maxBytes === opt.bytes
-                    ? 'bg-[#1ED760] text-[#090B0E] font-semibold'
+                    ? 'bg-accent text-[#070911] font-semibold'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -114,13 +114,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 autoEvictUnpinned: !quotaSettings.autoEvictUnpinned,
               })
             }
-            className="flex items-center justify-between gap-3 rounded-xl bg-slate-100 dark:bg-[#181B20] px-4 py-3.5 text-left hover:bg-slate-200 dark:hover:bg-[#20242B] transition-colors cursor-pointer"
+            className="flex items-center justify-between gap-3 rounded-xl bg-slate-100 dark:bg-[#121628] px-4 py-3.5 text-left hover:bg-slate-200 dark:hover:bg-[#181E36] transition-colors cursor-pointer"
           >
             <span className="text-sm text-slate-800 dark:text-zinc-200">Auto-evict unpinned</span>
             <span
               className={`text-xs font-mono font-semibold ${
                 quotaSettings.autoEvictUnpinned
-                  ? 'text-emerald-600 dark:text-[#1ED760]'
+                  ? 'text-emerald-600 dark:text-accent'
                   : 'text-slate-400 dark:text-zinc-500'
               }`}
             >
@@ -136,13 +136,13 @@ export const VaultView: React.FC<VaultViewProps> = ({
                 offlineOnlyMode: !quotaSettings.offlineOnlyMode,
               })
             }
-            className="flex items-center justify-between gap-3 rounded-xl bg-slate-100 dark:bg-[#181B20] px-4 py-3.5 text-left hover:bg-slate-200 dark:hover:bg-[#20242B] transition-colors cursor-pointer"
+            className="flex items-center justify-between gap-3 rounded-xl bg-slate-100 dark:bg-[#121628] px-4 py-3.5 text-left hover:bg-slate-200 dark:hover:bg-[#181E36] transition-colors cursor-pointer"
           >
             <span className="text-sm text-slate-800 dark:text-zinc-200">Offline-only filter</span>
             <span
               className={`text-xs font-mono font-semibold ${
                 quotaSettings.offlineOnlyMode
-                  ? 'text-emerald-600 dark:text-[#1ED760]'
+                  ? 'text-emerald-600 dark:text-accent'
                   : 'text-slate-400 dark:text-zinc-500'
               }`}
             >
@@ -154,7 +154,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
 
       {/* Cached Tracks List */}
       {cachedTracks.length > 0 && (
-        <div className="divide-y divide-slate-200 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#14171B] px-3">
+        <div className="divide-y divide-slate-200 dark:divide-white/[0.06] rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#0F1322] px-3">
           {cachedTracks.map((track) => (
             <div key={track.id} className="py-3.5 px-2 flex items-center justify-between gap-4">
               <div className="min-w-0">
@@ -172,7 +172,7 @@ export const VaultView: React.FC<VaultViewProps> = ({
                   onClick={() => onTogglePin(track.id)}
                   className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${
                     track.pinned
-                      ? 'text-emerald-600 dark:text-[#1ED760]'
+                      ? 'text-emerald-600 dark:text-accent'
                       : 'text-slate-400 dark:text-zinc-500 hover:text-slate-900 dark:hover:text-white'
                   }`}
                   title={track.pinned ? 'Unpin' : 'Pin'}

@@ -17,9 +17,10 @@ Install these tools on your build machine (macOS, Linux, or Windows):
 
 ---
 
-## 2. Backend Server Setup (Self-Hosted)
+## 2. Standalone Android APK vs Optional Web Server
 
-The Express backend (`server.ts`) handles Spotify OAuth token exchange, Podcast RSS parsing/proxying, and YouTube search/resolution so no API secrets are ever shipped inside the Android app.
+- **Android APK (No Server Needed):** When packaged with Capacitor, Podcast RSS feeds, YouTube search/resolution, offline audio downloads, and Spotify OAuth PKCE all run directly on-device via Capacitor native HTTP/Browser plugins. No backend server is required to install or run the APK. Just set `VITE_SPOTIFY_CLIENT_ID` at build time if you want Spotify login enabled, and add `com.drivecast.audio://spotify-callback` to your Spotify Dashboard Redirect URIs.
+- **Web App (`server.ts`):** When running in a desktop/mobile browser, the lightweight Express server (`server.ts`) proxies Podcast RSS/audio, YouTube search, and confidential Spotify OAuth token exchange cleanly.
 
 1. Install dependencies:
    ```bash
@@ -28,99 +29,60 @@ The Express backend (`server.ts`) handles Spotify OAuth token exchange, Podcast 
 
 2. Create a `.env` file in the project root (based on `.env.example`):
    ```env
-   # Public HTTPS URL of your backend server
-   APP_URL="https://audio.yourdomain.com"
+   # Optional for standalone Android APK Spotify PKCE login (no server needed):
+   VITE_SPOTIFY_CLIENT_ID="your_spotify_client_id"
 
-   # Server port & production mode
+   # Required only when running the web app server:
+   APP_URL="https://audio.yourdomain.com"
    PORT=3000
    NODE_ENV="production"
-
-   # Spotify Developer App credentials
    SPOTIFY_CLIENT_ID="your_spotify_client_id"
    SPOTIFY_CLIENT_SECRET="your_spotify_client_secret"
    ```
-   *(For local computer testing before deploying, set `APP_URL="http://localhost:3000"`.)*
+   *(For local web testing, set `APP_URL="http://localhost:3000"`.)*
 
-3. Build the web bundle and start the backend:
+3. Start local web dev or build for production:
    ```bash
    npm run build
    npm start
    ```
-   Deploy behind an HTTPS reverse proxy (Nginx, Caddy, or Cloudflare) forwarding to port `3000` with `X-Forwarded-Proto` and `Host` preserved.
 
 ---
 
 ## 3. Spotify OAuth Setup
 
 1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and select or create your app (enable **Web API**).
-2. Go to **Settings → Redirect URIs** and add your exact server callback URL (no trailing slash):
-   - Production: `https://audio.yourdomain.com/auth/callback`
-   - Local testing: `http://localhost:3000/auth/callback`
+2. Go to **Settings → Redirect URIs** and add:
+   - **Standalone Android APK (no server needed):** `com.drivecast.audio://spotify-callback`
+   - **Self-hosted Web App (optional):** `https://audio.yourdomain.com/auth/callback` (or `http://localhost:3000/auth/callback` for local testing)
 3. Click **Add**, then scroll down and click **Save**.
 4. Under **User Management**, add the Spotify account email addresses that will sign in while your app is in Development Mode (request Quota Extension in the dashboard before public Play Store launch).
-5. Add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to `.env` and restart the server.
 
 ---
 
 ## 4. Set Up the Capacitor Android Project
 
-This repository includes `capacitor.config.json` pre-configured for `com.drivecast.audio` (`DriveCast Audio`).
-
-### Choose How the Android App Connects to Your Backend
-
-- **Option A — Hosted Web Bundle via `server.url` (Recommended for seamless Spotify OAuth cookies):**
-  Edit `capacitor.config.json` and point `server.url` to your HTTPS backend:
-  ```json
-  {
-    "appId": "com.drivecast.audio",
-    "appName": "DriveCast Audio",
-    "webDir": "dist",
-    "server": {
-      "url": "https://audio.yourdomain.com",
-      "cleartext": false
-    },
-    "android": {
-      "backgroundColor": "#090B0E",
-      "allowMixedContent": false
-    }
-  }
-  ```
-
-- **Option B — Offline-Bundled UI (`dist/` inside the APK/AAB):**
-  Leave `server` out of `capacitor.config.json`, build with `VITE_API_BASE_URL` pointing to your backend:
-  ```bash
-  VITE_API_BASE_URL="https://audio.yourdomain.com" npm run build
-  ```
-  And in your server's `.env`, set:
-  ```env
-  ALLOWED_APP_ORIGINS="https://localhost,capacitor://localhost"
-  ```
+This repository includes `capacitor.config.json` pre-configured for `com.drivecast.audio` (`DriveCast Audio`, `#070911` obsidian navy backdrop, CSS edge-to-edge safe areas).
 
 ### Generate the `android/` Gradle Project
 
 1. Build the frontend bundle:
    ```bash
-   npm run build
+   VITE_SPOTIFY_CLIENT_ID="your_spotify_client_id" npm run build
    ```
-2. Capacitor and its plugins (media-session notification service, native speech recognition, back-button handling) are already in `package.json`. Generate the native Android project:
+2. Generate and patch the native Android project (`patch-android.mjs` injects the `com.drivecast.audio://spotify-callback` deep-link intent filter into `AndroidManifest.xml`):
    ```bash
    npm ci
    npx cap add android
    npx cap sync android
+   node scripts/patch-android.mjs
    ```
 
 ### Configure Android Permissions & Launcher Icon
 
-1. The plugins merge their own permissions (RECORD_AUDIO, FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK) into the final manifest, so no manual edits are needed. After a build you can confirm the merged result contains:
-   ```xml
-   <uses-permission android:name="android.permission.INTERNET" />
-   <uses-permission android:name="android.permission.RECORD_AUDIO" />
-   <uses-permission android:name="android.permission.WAKE_LOCK" />
-   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-   ```
+1. The plugins merge their own permissions (`RECORD_AUDIO`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`) into the final manifest.
 2. Check `android/variables.gradle` and ensure `compileSdkVersion` and `targetSdkVersion` are **`34` or `35`** (required by Google Play Store).
-3. Set your launcher icon in Android Studio: open `android/` in Android Studio → right-click **`app` → New → Image Asset**, select `public/pwa-512x512.png` as the foreground/source image with background color `#090B0E`, and generate adaptive `ic_launcher` icons.
+3. Set your launcher icon in Android Studio: open `android/` in Android Studio → right-click **`app` → New → Image Asset**, select `public/pwa-512x512.png` as the foreground/source image with background color `#070911`, and generate adaptive `ic_launcher` icons.
 
 ---
 
@@ -128,9 +90,9 @@ This repository includes `capacitor.config.json` pre-configured for `com.driveca
 
 ### Option A — GitHub Actions (no local Android SDK needed)
 
-`.github/workflows/android-apk.yml` builds the APK on every push to `main` / `optimized`, on `v*` tags, or manually (**Actions → Android APK → Run workflow**). Download it from the run's **Artifacts** (`drivecast-audio-apk`).
+`.github/workflows/android-apk.yml` builds the standalone APK on every push to `main` / `optimized`, on `v*` tags, or manually (**Actions → Android APK → Run workflow**). Download it from the run's **Artifacts** (`drivecast-audio-apk`).
 
-- Set repository **variable** `VITE_API_BASE_URL` to your deployed server URL, and set `ALLOWED_APP_ORIGINS=https://localhost` on that server.
+- Set repository **variable** `VITE_SPOTIFY_CLIENT_ID` for standalone on-device Spotify sign-in (no backend URL needed).
 - Optional signed release APK: add secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload-keystore.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ### Option B — locally
