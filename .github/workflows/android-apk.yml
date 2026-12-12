@@ -22,6 +22,9 @@ jobs:
       # Without it the APK still plays local/offline audio, but podcast, YouTube and Spotify
       # features have no backend to call.
       VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+      # Public Spotify app client ID (Spotify Developer Dashboard). Its
+      # redirect URI must include com.drivecast.audio://spotify-callback.
+      VITE_SPOTIFY_CLIENT_ID: ${{ vars.VITE_SPOTIFY_CLIENT_ID }}
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +61,7 @@ jobs:
         run: |
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
+          node scripts/patch-android.mjs
 
       - name: Build debug APK
         working-directory: android
