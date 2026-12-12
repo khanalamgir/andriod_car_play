@@ -1195,6 +1195,7 @@ export default function App() {
           onSelectTrack={selectAndPlayTrack}
           onSearchYouTube={handleSearchYouTube}
           onSelectYouTubeResult={(res, autoPlay) => void handleSelectYouTubeResult(res, autoPlay)}
+          onPlaySpotifyPlaylist={(list, name) => handleAddSpotifyTracks(list, name, true)}
           onExit={() => setView('library')}
         />
         </Suspense>
