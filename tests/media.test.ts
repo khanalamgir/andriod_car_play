@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractYouTubeVideoId, parseYouTubeSearchHtml } from '../shared/media.ts';
+import { extractYouTubeHits, extractYouTubeVideoId, parseYouTubeSearchHtml } from '../shared/media.ts';
 import { parsePodcastRss } from '../shared/rss.ts';
 
 test('parses YouTube search results from ytInitialData', () => {
@@ -33,6 +33,36 @@ test('parses YouTube search results from ytInitialData', () => {
   assert.equal(hits[0].author, 'Narrator');
   assert.equal(hits[0].durationSeconds, 3723);
   assert.deepEqual(parseYouTubeSearchHtml('<html>consent page</html>'), []);
+});
+
+test('parses mobile (m.youtube.com) escaped ytInitialData', () => {
+  const data = {
+    contents: { sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [
+      { videoWithContextRenderer: { videoId: 'abcdefghijk', headline: { runs: [{ text: 'Lo-fi "beats" \\ mix' }] },
+        shortBylineText: { runs: [{ text: 'Chill Ch' }] }, lengthText: { runs: [{ text: '3:05' }] } } },
+    ] } }] } },
+  };
+  // Escape the way YouTube does: every non-alphanumeric char as \xNN.
+  const escaped = JSON.stringify(data).replace(/[^a-zA-Z0-9 ]/g, (c) => '\\x' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+  const html = `<script>var ytInitialData = '${escaped}';</script>`;
+  const hits = parseYouTubeSearchHtml(html);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].videoId, 'abcdefghijk');
+  assert.equal(hits[0].title, 'Lo-fi "beats" \\ mix');
+  assert.equal(hits[0].author, 'Chill Ch');
+  assert.equal(hits[0].durationSeconds, 185);
+});
+
+test('extracts hits from the youtubei search API JSON', () => {
+  const api = { contents: { twoColumnSearchResultsRenderer: { primaryContents: { sectionListRenderer: { contents: [
+    { itemSectionRenderer: { contents: [
+      { videoRenderer: { videoId: 'AAAAAAAAAAA', title: { runs: [{ text: 'First' }] }, ownerText: { runs: [{ text: 'A' }] } } },
+      { videoRenderer: { videoId: 'BBBBBBBBBBB', title: { runs: [{ text: 'Second' }] } } },
+    ] } },
+  ] } } } } };
+  const hits = extractYouTubeHits(api, 12);
+  assert.deepEqual(hits.map((h) => h.title), ['First', 'Second']);
+  assert.equal(extractYouTubeHits(api, 1).length, 1);
 });
 
 test('extracts video ids only from YouTube hosts', () => {
