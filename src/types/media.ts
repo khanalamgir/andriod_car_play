@@ -2,7 +2,11 @@ export type SourceType = 'starter' | 'upload' | 'podcast' | 'youtube' | 'spotify
 
 export type OfflineStatus = 'none' | 'downloading' | 'cached' | 'online-only' | 'error';
 
-export type AppView = 'library' | 'sources' | 'vault' | 'car' | 'auto-sim';
+export type AppView = 'home' | 'queue' | 'library' | 'car' | 'auto-sim';
+
+export type SourceTab = 'podcasts' | 'spotify' | 'youtube' | 'files';
+
+export type ThemePreference = 'auto' | 'light' | 'dark' | 'dim';
 
 export interface MediaTrack {
   id: string;

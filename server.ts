@@ -9,10 +9,13 @@ import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
   consumeOAuthState,
+  consumeSessionExchangeCode,
   createOAuthState,
+  createSessionExchangeCode,
   deleteSpotifySession,
   getAllowedAppOrigins,
   getAppUrl,
+  getExpectedOrigin,
   getRedirectUri,
   getSpotifySession,
   isAllowedRequestOrigin,
@@ -189,13 +192,15 @@ async function startServer() {
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' https://www.youtube.com https://s.ytimg.com" + (isProd ? '' : " 'unsafe-inline'"),
+        "script-src 'self' https://www.youtube.com https://s.ytimg.com https://sdk.scdn.co https://open.spotify.com" +
+          (isProd ? '' : " 'unsafe-inline'"),
         "style-src 'self' 'unsafe-inline'",
         "font-src 'self' data:",
         "img-src 'self' data: blob: https://i.ytimg.com https://img.youtube.com https:",
         "media-src 'self' blob: https:",
-        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com",
-        "connect-src 'self'" + (isProd ? '' : ' ws: wss:'),
+        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com https://sdk.scdn.co",
+        "connect-src 'self' https://api.spotify.com https://accounts.spotify.com https://sdk.scdn.co https://apresolve.spotify.com https://*.spotify.com https://*.scdn.co wss://*.spotify.com" +
+          (isProd ? '' : ' ws: wss:'),
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self' https://accounts.spotify.com",
@@ -206,7 +211,7 @@ async function startServer() {
 
   // Origin & CORS check for /api requests (supports same-origin and explicitly allowlisted Android WebView origins)
   const extraAllowedOrigins = new Set(getAllowedAppOrigins());
-  const appOrigin = new URL(getAppUrl()).origin;
+  const appOrigin = getExpectedOrigin();
   app.use('/api', (req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
@@ -217,7 +222,7 @@ async function startServer() {
         // deliberately ignored.
         const isExtraAllowed = extraAllowedOrigins.has(parsedOrigin.origin);
         const isAppOrigin = parsedOrigin.origin === appOrigin;
-        const isSameHost = !!req.headers.host && parsedOrigin.host === req.headers.host && !process.env.APP_URL;
+        const isSameHost = !!req.headers.host && parsedOrigin.host === req.headers.host && !isProd;
 
         if (!isAppOrigin && !isSameHost && !isExtraAllowed) {
           res.status(403).json({ error: 'Cross-origin API requests are not permitted.' });
@@ -228,7 +233,7 @@ async function startServer() {
           res.setHeader('Access-Control-Allow-Origin', parsedOrigin.origin);
           res.setHeader('Vary', 'Origin');
           res.setHeader('Access-Control-Allow-Credentials', 'true');
-          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
           if (req.method === 'OPTIONS') {
             res.status(204).end();
@@ -272,13 +277,30 @@ async function startServer() {
   };
 
   // The OAuth popup page carries one inline script; allow exactly that script via a nonce.
-  function oauthCallbackHtml(res: Response, success: boolean, errorMessage?: string): string {
+  function oauthCallbackHtml(
+    res: Response,
+    success: boolean,
+    errorMessage?: string,
+    targetOrigin?: string,
+    exchangeCode?: string
+  ): string {
     const nonce = crypto.randomBytes(16).toString('base64');
     res.setHeader(
       'Content-Security-Policy',
       `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`
     );
-    return renderOAuthCallbackHtml(success, errorMessage, nonce);
+    return renderOAuthCallbackHtml(success, errorMessage, nonce, targetOrigin, exchangeCode);
+  }
+
+  function resolveSessionId(req: Request): string | undefined {
+    const cookieSid = req.cookies?.[SESSION_COOKIE_NAME];
+    if (typeof cookieSid === 'string' && cookieSid) return cookieSid;
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+      const token = auth.slice(7).trim();
+      if (/^[a-f0-9]{64}$/.test(token)) return token;
+    }
+    return undefined;
   }
 
   const SPOTIFY_AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
@@ -288,6 +310,9 @@ async function startServer() {
     'playlist-read-collaborative',
     'user-read-private',
     'user-read-email',
+    'streaming',
+    'user-read-playback-state',
+    'user-modify-playback-state',
   ].join(' ');
 
   async function fetchSpotifyProfile(accessToken: string): Promise<SpotifyProfileSummary | undefined> {
@@ -390,7 +415,7 @@ async function startServer() {
   });
 
   // 1. Spotify OAuth Authorization URL + browser-bound CSRF state cookie
-  app.get('/api/auth/url', authLimiter, (_req, res) => {
+  app.get('/api/auth/url', authLimiter, (req, res) => {
     const clientId = process.env['SPOTIFY_CLIENT_ID'];
     const clientSecret = process.env['SPOTIFY_CLIENT_SECRET'];
     if (!clientId || !clientSecret) {
@@ -400,7 +425,8 @@ async function startServer() {
       return;
     }
 
-    const { state, nonce } = createOAuthState();
+    const openerOrigin = typeof req.query['openerOrigin'] === 'string' ? req.query['openerOrigin'] : undefined;
+    const { state, nonce } = createOAuthState(openerOrigin);
     res.cookie(STATE_COOKIE_NAME, nonce, {
       ...STATE_COOKIE_BASE,
       maxAge: 10 * 60 * 1000,
@@ -428,11 +454,12 @@ async function startServer() {
 
     res.clearCookie(STATE_COOKIE_NAME, STATE_COOKIE_BASE);
 
-    if (error || !code || !consumeOAuthState(state, stateNonce)) {
+    const stateCheck = consumeOAuthState(state, stateNonce);
+    if (error || !code || !stateCheck.valid) {
       res
         .status(400)
         .type('html')
-        .send(oauthCallbackHtml(res, false, error || 'Invalid or expired OAuth state'));
+        .send(oauthCallbackHtml(res, false, error || 'Invalid or expired OAuth state', stateCheck.openerOrigin));
       return;
     }
 
@@ -442,7 +469,7 @@ async function startServer() {
       res
         .status(500)
         .type('html')
-        .send(oauthCallbackHtml(res, false, 'Spotify server credentials are missing.'));
+        .send(oauthCallbackHtml(res, false, 'Spotify server credentials are missing.', stateCheck.openerOrigin));
       return;
     }
 
@@ -471,6 +498,7 @@ async function startServer() {
         access_token?: string;
         refresh_token?: string;
         expires_in?: number;
+        scope?: string;
         error?: string;
         error_description?: string;
       };
@@ -485,6 +513,7 @@ async function startServer() {
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token || null,
         expiresInSeconds: tokenData.expires_in || 3600,
+        scope: tokenData.scope || SPOTIFY_SCOPE,
         profile,
       });
 
@@ -492,7 +521,15 @@ async function startServer() {
         ...BASE_COOKIE_OPTIONS,
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
-      res.type('html').send(oauthCallbackHtml(res, true));
+
+      const isCrossOriginOpener = Boolean(
+        stateCheck.openerOrigin && stateCheck.openerOrigin !== appOrigin
+      );
+      const exchangeCode = isCrossOriginOpener ? createSessionExchangeCode(sessionId) : undefined;
+
+      res
+        .type('html')
+        .send(oauthCallbackHtml(res, true, undefined, stateCheck.openerOrigin, exchangeCode));
     } catch (err) {
       clearTimeout(timer);
       console.error('Spotify OAuth callback error:', err);
@@ -500,37 +537,91 @@ async function startServer() {
       res
         .status(500)
         .type('html')
-        .send(oauthCallbackHtml(res, false, 'Could not complete Spotify sign-in.'));
+        .send(oauthCallbackHtml(res, false, 'Could not complete Spotify sign-in.', stateCheck.openerOrigin));
     }
+  });
+
+  // 2b. Single-use session exchange for allowlisted cross-origin Capacitor WebViews
+  app.post('/api/auth/session', authLimiter, (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      res.status(403).json({ error: 'Forbidden origin' });
+      return;
+    }
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    const sessionId = consumeSessionExchangeCode(code);
+    if (!sessionId || !getSpotifySession(sessionId)) {
+      res.status(400).json({ error: 'Invalid or expired exchange code.' });
+      return;
+    }
+    res.json({ sessionToken: sessionId });
   });
 
   // 3. Spotify Session Status
   app.get('/api/auth/status', async (req, res) => {
     const redirectUri = getRedirectUri('/auth/callback');
-    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const sid = resolveSessionId(req);
     const token = await getValidSpotifyToken(sid);
     if (!token) {
-      if (sid) {
+      if (sid && req.cookies?.[SESSION_COOKIE_NAME]) {
         res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
       }
-      res.json({ connected: false, profile: null, redirectUri });
+      res.json({
+        connected: false,
+        profile: null,
+        redirectUri,
+        hasStreamingScope: false,
+        canStreamFullTracks: false,
+      });
       return;
     }
     const session = getSpotifySession(sid);
+    const scopes = new Set((session?.scope || '').split(/\s+/).filter(Boolean));
+    const hasStreamingScope =
+      scopes.has('streaming') &&
+      scopes.has('user-modify-playback-state') &&
+      scopes.has('user-read-playback-state');
+    const canStreamFullTracks = Boolean(
+      hasStreamingScope && session?.profile?.product === 'premium'
+    );
     res.json({
       connected: true,
       profile: session?.profile || null,
       redirectUri,
+      hasStreamingScope,
+      canStreamFullTracks,
+    });
+  });
+
+  // 3b. Short-lived Spotify Access Token for Web Playback SDK (authenticated session only)
+  app.get('/api/auth/token', spotifyLimiter, async (req, res) => {
+    const sid = resolveSessionId(req);
+    const token = await getValidSpotifyToken(sid);
+    const session = getSpotifySession(sid);
+    if (!token || !session) {
+      res.status(401).json({ error: 'Please connect your Spotify account first.' });
+      return;
+    }
+    const scopes = new Set((session.scope || '').split(/\s+/).filter(Boolean));
+    if (!scopes.has('streaming')) {
+      res.status(403).json({
+        error: 'Reconnect Spotify to grant streaming playback permission.',
+      });
+      return;
+    }
+    res.json({
+      accessToken: token,
+      expiresAt: session.tokenExpiresAt,
+      product: session.profile?.product || null,
     });
   });
 
   // 4. Spotify Logout (strict Origin enforcement for SameSite=None cookie mutation)
   app.post('/api/auth/logout', (req, res) => {
-    if (!isAllowedRequestOrigin(req.headers.origin)) {
+    if (!isAllowedRequestOrigin(req.headers.origin) && (isProd || !req.headers.host)) {
       res.status(403).json({ error: 'Forbidden origin' });
       return;
     }
-    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const sid = resolveSessionId(req);
     deleteSpotifySession(sid);
     res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
     res.json({ ok: true });
@@ -538,7 +629,7 @@ async function startServer() {
 
   // 5. Fetch Authenticated User's Spotify Playlists
   app.get('/api/spotify/playlists', spotifyLimiter, async (req, res) => {
-    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const sid = resolveSessionId(req);
     let token = await getValidSpotifyToken(sid);
     if (!token || !sid) {
       res.status(401).json({ error: 'Please connect your Spotify account first.' });
@@ -574,7 +665,15 @@ async function startServer() {
       }
 
       if (!spResp.ok) {
-        res.status(502).json({ error: 'Could not load Spotify playlists right now.' });
+        const errBody = (await spResp.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        const msg =
+          spResp.status === 403
+            ? errBody.error?.message ||
+              'Spotify denied access. Add this Spotify email under User Management in Spotify Dashboard.'
+            : errBody.error?.message || 'Could not load Spotify playlists right now.';
+        res.status(spResp.status === 403 ? 403 : 502).json({ error: msg });
         return;
       }
 
@@ -617,7 +716,7 @@ async function startServer() {
       return;
     }
 
-    const sid = req.cookies?.[SESSION_COOKIE_NAME] as string | undefined;
+    const sid = resolveSessionId(req);
     let token = await getValidSpotifyToken(sid);
     if (!token || !sid) {
       res.status(401).json({ error: 'Please connect your Spotify account first.' });
@@ -654,7 +753,14 @@ async function startServer() {
       }
 
       if (!spResp.ok) {
-        res.status(502).json({ error: 'Could not load playlist tracks from Spotify.' });
+        const errBody = (await spResp.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        const msg =
+          spResp.status === 403
+            ? 'Spotify restricted access to this playlist (Spotify editorial playlists are blocked for Development Mode apps).'
+            : errBody.error?.message || 'Could not load playlist tracks from Spotify.';
+        res.status(spResp.status === 403 ? 403 : 502).json({ error: msg });
         return;
       }
 

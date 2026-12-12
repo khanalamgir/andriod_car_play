@@ -4,9 +4,16 @@ const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_PENDING_STATES = 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_SESSIONS = 5000;
+const EXCHANGE_CODE_TTL_MS = 60 * 1000; // 60 seconds single-use exchange code
 
 interface PendingStateEntry {
   nonceHash: string;
+  expiresAt: number;
+  openerOrigin?: string;
+}
+
+interface PendingExchangeEntry {
+  sessionId: string;
   expiresAt: number;
 }
 
@@ -20,6 +27,7 @@ export interface SessionEntry {
   accessToken: string;
   refreshToken: string | null;
   tokenExpiresAt: number;
+  scope: string;
   profile?: SpotifyProfileSummary;
   expiresAt: number;
 }
@@ -27,10 +35,12 @@ export interface SessionEntry {
 const globalStore = globalThis as typeof globalThis & {
   __oauthPendingStates?: Map<string, PendingStateEntry>;
   __oauthSessions?: Map<string, SessionEntry>;
+  __oauthExchangeCodes?: Map<string, PendingExchangeEntry>;
 };
 
 const pendingStates = (globalStore.__oauthPendingStates ??= new Map());
 const sessions = (globalStore.__oauthSessions ??= new Map());
+const exchangeCodes = (globalStore.__oauthExchangeCodes ??= new Map());
 
 export const STATE_COOKIE_NAME = 'oauth_state_nonce';
 export const SESSION_COOKIE_NAME = 'oauth_session';
@@ -78,7 +88,7 @@ function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
-export function createOAuthState(): { state: string; nonce: string } {
+export function createOAuthState(openerOrigin?: string): { state: string; nonce: string } {
   const now = Date.now();
   for (const [key, entry] of pendingStates.entries()) {
     if (entry.expiresAt <= now) pendingStates.delete(key);
@@ -89,11 +99,15 @@ export function createOAuthState(): { state: string; nonce: string } {
     pendingStates.delete(oldestKey);
   }
 
+  const safeOpenerOrigin =
+    openerOrigin && isAllowedRequestOrigin(openerOrigin) ? new URL(openerOrigin).origin : undefined;
+
   const state = crypto.randomBytes(32).toString('hex');
   const nonce = crypto.randomBytes(32).toString('hex');
   pendingStates.set(state, {
     nonceHash: sha256Hex(nonce),
     expiresAt: now + STATE_TTL_MS,
+    openerOrigin: safeOpenerOrigin,
   });
   return { state, nonce };
 }
@@ -101,19 +115,38 @@ export function createOAuthState(): { state: string; nonce: string } {
 export function consumeOAuthState(
   incomingState: string | undefined,
   cookieNonce: string | undefined,
-): boolean {
-  if (!incomingState || !cookieNonce) return false;
+): { valid: boolean; openerOrigin?: string } {
+  if (!incomingState || !cookieNonce) return { valid: false };
   const entry = pendingStates.get(incomingState);
-  if (!entry) return false;
+  if (!entry) return { valid: false };
   pendingStates.delete(incomingState); // Single-use
-  if (entry.expiresAt <= Date.now()) return false;
+  if (entry.expiresAt <= Date.now()) return { valid: false };
 
   const expectedBuf = Buffer.from(entry.nonceHash, 'utf8');
   const actualBuf = Buffer.from(sha256Hex(cookieNonce), 'utf8');
-  return (
+  const match =
     expectedBuf.length === actualBuf.length &&
-    crypto.timingSafeEqual(expectedBuf, actualBuf)
-  );
+    crypto.timingSafeEqual(expectedBuf, actualBuf);
+  return { valid: match, openerOrigin: entry.openerOrigin };
+}
+
+export function createSessionExchangeCode(sessionId: string): string {
+  const now = Date.now();
+  for (const [k, v] of exchangeCodes.entries()) {
+    if (v.expiresAt <= now) exchangeCodes.delete(k);
+  }
+  const code = crypto.randomBytes(32).toString('hex');
+  exchangeCodes.set(code, { sessionId, expiresAt: now + EXCHANGE_CODE_TTL_MS });
+  return code;
+}
+
+export function consumeSessionExchangeCode(code: string | undefined): string | null {
+  if (!code) return null;
+  const entry = exchangeCodes.get(code);
+  if (!entry) return null;
+  exchangeCodes.delete(code);
+  if (entry.expiresAt <= Date.now()) return null;
+  return entry.sessionId;
 }
 
 export function saveSpotifySession(
@@ -122,6 +155,7 @@ export function saveSpotifySession(
     accessToken: string;
     refreshToken?: string | null;
     expiresInSeconds?: number;
+    scope?: string;
     profile?: SpotifyProfileSummary;
   },
 ): void {
@@ -142,6 +176,7 @@ export function saveSpotifySession(
     accessToken: data.accessToken,
     refreshToken: data.refreshToken ?? existing?.refreshToken ?? null,
     tokenExpiresAt: now + ttlMs,
+    scope: data.scope ?? existing?.scope ?? '',
     profile: data.profile ?? existing?.profile,
     expiresAt: now + SESSION_TTL_MS,
   });
@@ -166,11 +201,14 @@ export function renderOAuthCallbackHtml(
   success: boolean,
   errorMessage?: string,
   scriptNonce?: string,
+  targetOrigin?: string,
+  exchangeCode?: string,
 ): string {
   const payload = success
-    ? { type: 'OAUTH_AUTH_SUCCESS' }
+    ? { type: 'OAUTH_AUTH_SUCCESS', ...(exchangeCode ? { exchangeCode } : {}) }
     : { type: 'OAUTH_AUTH_ERROR', error: errorMessage || 'Authentication failed' };
   const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
+  const safeTargetOriginJson = JSON.stringify(targetOrigin || '').replace(/</g, '\\u003c');
   const statusText = success
     ? 'Spotify connected. Returning to DriveCast Audio...'
     : 'Spotify connection failed. You can close this window and try again.';
@@ -190,8 +228,9 @@ export function renderOAuthCallbackHtml(
     <script${scriptNonce ? ` nonce="${scriptNonce.replace(/[^A-Za-z0-9+/=]/g, '')}"` : ''}>
       (function () {
         var msg = ${safeJson};
+        var targetOrigin = ${safeTargetOriginJson} || window.location.origin;
         if (window.opener) {
-          window.opener.postMessage(msg, window.location.origin);
+          window.opener.postMessage(msg, targetOrigin);
           window.close();
         } else {
           window.location.href = '/';

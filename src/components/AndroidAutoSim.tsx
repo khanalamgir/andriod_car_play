@@ -28,6 +28,7 @@ interface AndroidAutoSimProps {
   onSelectTrack: (track: MediaTrack) => void;
   onSearchYouTube: (query: string) => Promise<{ results: YouTubeSearchResult[]; error?: string }>;
   onSelectYouTubeResult: (result: YouTubeSearchResult, autoPlay: boolean) => void;
+  onBackToDrive?: () => void;
 }
 
 export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
@@ -43,6 +44,7 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
   onSelectTrack,
   onSearchYouTube,
   onSelectYouTubeResult,
+  onBackToDrive,
 }) => {
   const [dashTab, setDashTab] = useState<'now-playing' | 'browse' | 'search'>('now-playing');
   const [showInspector, setShowInspector] = useState(false);
@@ -54,24 +56,37 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Android Auto</h1>
-          <p className="mt-1 text-xs text-zinc-400">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+            Android Auto
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
             Widescreen head-unit view · {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x ·{' '}
             {isOnline ? 'Online' : 'Offline Vault'}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowInspector((v) => !v)}
-          className="min-h-[40px] px-4 rounded-full border border-white/15 bg-[#181B20] text-xs font-medium text-zinc-200 hover:text-white transition-colors self-start sm:self-auto cursor-pointer"
-        >
-          {showInspector ? 'Hide Steering-Wheel Tester' : 'Steering-Wheel & Lock-Screen Tester'}
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {onBackToDrive && (
+            <button
+              type="button"
+              onClick={onBackToDrive}
+              className="min-h-[40px] px-4 rounded-full bg-[#33CCFF] text-xs font-bold text-[#090B0E] hover:bg-[#5CD6FF] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Drive Mode
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowInspector((v) => !v)}
+            className="min-h-[40px] px-4 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#181B20] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {showInspector ? 'Hide Steering Tester' : 'Steering-Wheel Tester'}
+          </button>
+        </div>
       </div>
 
-      {/* Widescreen Head-Unit Display (Waze Dock + Spotify Playback Card) */}
-      <div className="rounded-3xl border border-white/10 bg-[#0B0D10] overflow-hidden flex flex-col md:flex-row min-h-[420px] shadow-2xl">
+      {/* Widescreen Head-Unit Display (always crisp automotive display surface) */}
+      <div className="rounded-3xl border border-slate-300 dark:border-white/10 bg-[#0B0D10] overflow-hidden flex flex-col md:flex-row min-h-[420px] shadow-2xl">
         {/* Waze-Inspired Infotainment Dock */}
         <aside className="flex md:flex-col items-center justify-between gap-3 bg-[#121418] border-b md:border-b-0 md:border-r border-white/[0.06] px-4 py-3 md:py-5 md:w-20 shrink-0">
           <div className="flex md:flex-col items-center gap-3">
@@ -256,13 +271,15 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
       {/* Collapsible Steering-Wheel & Lock-Screen Tester */}
       {showInspector && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-white">Steering-Wheel Key Tester</h2>
+          <section className="rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#14171B] p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Steering-Wheel Key Tester
+            </h2>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('prev')}
-                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-slate-100 dark:bg-[#1C2026] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Prev
               </button>
@@ -276,25 +293,25 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('next')}
-                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-slate-100 dark:bg-[#1C2026] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Next
               </button>
               <button
                 type="button"
                 onClick={() => onSimulateMediaAction('seekfwd')}
-                className="min-h-[42px] px-4 rounded-full bg-[#1C2026] text-xs font-medium text-zinc-200 hover:text-white cursor-pointer"
+                className="min-h-[42px] px-4 rounded-full bg-slate-100 dark:bg-[#1C2026] text-xs font-medium text-slate-700 dark:text-zinc-200 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 +15s
               </button>
             </div>
 
             {mediaEvents.length > 0 && (
-              <div className="space-y-1 text-xs text-zinc-400 max-h-28 overflow-y-auto pt-2 border-t border-white/[0.06]">
+              <div className="space-y-1 text-xs text-slate-500 dark:text-zinc-400 max-h-28 overflow-y-auto pt-2 border-t border-slate-200 dark:border-white/[0.06]">
                 {mediaEvents.slice(0, 5).map((ev) => (
                   <div key={ev.id} className="flex justify-between gap-2">
                     <span className="truncate">
-                      <span className="font-mono text-[#33CCFF]">{ev.action}</span> · {ev.detail}
+                      <span className="font-mono text-sky-600 dark:text-[#33CCFF]">{ev.action}</span> · {ev.detail}
                     </span>
                     <span className="font-mono shrink-0">
                       {new Date(ev.timestamp).toLocaleTimeString([], {
@@ -309,8 +326,10 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-white">Lock-Screen Notification Preview</h2>
+          <section className="rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#14171B] p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Lock-Screen Notification Preview
+            </h2>
             {activeTrack ? (
               <div className="flex items-center gap-4">
                 <CoverArt
@@ -320,14 +339,16 @@ export const AndroidAutoSim: React.FC<AndroidAutoSimProps> = ({
                   className="w-14 h-14 rounded-xl shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-white truncate">{activeTrack.title}</p>
-                  <p className="text-xs text-zinc-400 truncate mt-0.5">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                    {activeTrack.title}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                     {activeTrack.creator} · {isPlaying ? 'Playing' : 'Paused'}
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-zinc-400">No active track.</p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">No active track.</p>
             )}
           </section>
         </div>

@@ -7,15 +7,23 @@ import {
   RotateCcw,
   RotateCw,
   ArrowLeft,
-  Sun,
   ListMusic,
   Mic,
   X,
+  Gauge,
+  Monitor,
+  Music,
 } from 'lucide-react';
-import type { MediaTrack, YouTubeSearchResult } from '../types/media';
+import type {
+  MediaTrack,
+  SpotifyPlaylistTrack,
+  ThemePreference,
+  YouTubeSearchResult,
+} from '../types/media';
 import { formatDuration, formatSourceLabel } from '../utils/format';
 import { CoverArt } from './CoverArt';
 import { YouTubeVoiceSearch } from './YouTubeVoiceSearch';
+import { SpotifyPanel, type SpotifyAuthState } from './SpotifyPanel';
 
 interface CarModeViewProps {
   activeTrack: MediaTrack | null;
@@ -25,6 +33,9 @@ interface CarModeViewProps {
   duration: number;
   playbackRate: number;
   isOnline: boolean;
+  themePreference: ThemePreference;
+  resolvedTheme: 'light' | 'dark' | 'dim';
+  onChangeTheme: (theme: ThemePreference) => void;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -34,12 +45,26 @@ interface CarModeViewProps {
   onSelectTrack: (track: MediaTrack) => void;
   onSearchYouTube: (query: string) => Promise<{ results: YouTubeSearchResult[]; error?: string }>;
   onSelectYouTubeResult: (result: YouTubeSearchResult, autoPlay: boolean) => void;
+  onSpotifyAuthChange: (auth: SpotifyAuthState) => void;
+  onAddSpotifyTracks: (
+    tracks: SpotifyPlaylistTrack[],
+    playlistName: string,
+    autoPlayFirst?: boolean
+  ) => Promise<void>;
+  onOpenAutoView: () => void;
   onExit: () => void;
 }
 
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
 }
+
+const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'dim', label: 'Dim' },
+];
 
 export const CarModeView: React.FC<CarModeViewProps> = ({
   activeTrack,
@@ -49,6 +74,9 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
   duration,
   playbackRate,
   isOnline,
+  themePreference,
+  resolvedTheme,
+  onChangeTheme,
   onTogglePlay,
   onPrev,
   onNext,
@@ -58,12 +86,16 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
   onSelectTrack,
   onSearchYouTube,
   onSelectYouTubeResult,
+  onSpotifyAuthChange,
+  onAddSpotifyTracks,
+  onOpenAutoView,
   onExit,
 }) => {
-  const [wakeLockActive, setWakeLockActive] = useState(false);
   const [showQueueDrawer, setShowQueueDrawer] = useState(false);
   const [showVoiceSearch, setShowVoiceSearch] = useState(false);
+  const [showSpotifyDrawer, setShowSpotifyDrawer] = useState(false);
 
+  // Automatically keep screen awake while actively in Drive Mode
   useEffect(() => {
     let sentinel: WakeLockSentinelLike | null = null;
     let cancelled = false;
@@ -72,100 +104,94 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
       wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
     };
 
-    if (wakeLockActive && nav.wakeLock?.request) {
+    if (nav.wakeLock?.request) {
       nav.wakeLock
         .request('screen')
         .then((s) => {
           if (cancelled) void s.release();
           else sentinel = s;
         })
-        .catch(() => setWakeLockActive(false));
+        .catch(() => {
+          // Ignore environments that block screen wake lock without gesture
+        });
     }
 
     return () => {
       cancelled = true;
-      if (sentinel) void sentinel.release();
+      if (sentinel) void sentinel.release().catch(() => {});
     };
-  }, [wakeLockActive]);
+  }, []);
 
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const playableTracks = tracks.filter((t) => isOnline || t.hasLocalAudioBlob);
+  const trackBg = resolvedTheme === 'light' ? '#CBD5E1' : '#272B33';
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-[#090B0E] text-white select-none overflow-hidden">
-      {/* Waze-Inspired Floating Top Driving Bar */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 py-4 border-b border-white/[0.06]">
+    <div className="fixed inset-0 z-40 flex flex-col bg-[#F4F6F9] dark:bg-[#090B0E] text-slate-900 dark:text-white select-none overflow-hidden transition-colors duration-200">
+      {/* Minimal Clean Top Bar: Back on left + Unified Auto/Light/Dark/Dim selector on right */}
+      <header className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 h-16 border-b border-slate-200 dark:border-white/[0.06]">
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[48px] px-5 rounded-full bg-[#181B20] flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-[#22262E] cursor-pointer"
+          className="min-h-[44px] px-4 rounded-full bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100 hover:bg-slate-100 dark:hover:bg-[#22262E] cursor-pointer whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="w-5 h-5 text-white" />
+          <ArrowLeft className="w-4 h-4" />
           <span>Exit</span>
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setShowVoiceSearch(true)}
-            className="min-h-[48px] px-5 rounded-full bg-[#33CCFF] text-[#090B0E] flex items-center gap-2 text-sm font-bold hover:bg-[#5CD6FF] transition-colors cursor-pointer"
-          >
-            <Mic className="w-5 h-5" />
-            <span>Voice</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setWakeLockActive((v) => !v)}
-            className={`min-h-[48px] min-w-[48px] px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-mono transition-colors cursor-pointer ${
-              wakeLockActive
-                ? 'bg-[#1ED760]/20 text-[#1ED760] border border-[#1ED760]/40'
-                : 'bg-[#181B20] text-zinc-400 hover:text-white'
-            }`}
-            title="Keep screen awake"
-            aria-label="Toggle keep screen awake"
-          >
-            <Sun className="w-4 h-4" />
-            <span className="hidden sm:inline">{wakeLockActive ? 'Awake' : 'Auto'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowQueueDrawer(true)}
-            className="min-h-[48px] px-5 rounded-full bg-[#181B20] flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-[#22262E] cursor-pointer"
-          >
-            <ListMusic className="w-5 h-5 text-[#1ED760]" />
-            <span>Queue</span>
-          </button>
+        {/* Single Segmented Brightness / Theme Control */}
+        <div
+          role="group"
+          aria-label="Display brightness mode"
+          className="flex items-center gap-1 rounded-full bg-slate-200/80 dark:bg-[#181B20] p-1"
+        >
+          {THEME_OPTIONS.map((opt) => {
+            const active = themePreference === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeTheme(opt.id)}
+                className={`min-h-[36px] px-3 sm:px-3.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white dark:bg-[#1ED760] dark:text-[#090B0E]'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </header>
 
-      {/* Spotify + Waze Center Stage */}
-      <div className="flex-1 flex flex-col justify-between max-w-3xl w-full mx-auto px-6 sm:px-10 py-8 overflow-y-auto">
+      {/* Main Centered Driving Stage */}
+      <div className="flex-1 flex flex-col justify-between max-w-2xl w-full mx-auto px-6 sm:px-10 py-6 sm:py-10 overflow-y-auto">
         {activeTrack ? (
           <>
-            <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8 text-center sm:text-left">
+            <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left pt-2">
               <CoverArt
                 src={activeTrack.artworkUrl}
                 alt={activeTrack.title}
                 sourceType={activeTrack.sourceType}
-                className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl shrink-0 shadow-2xl"
+                className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl shrink-0 shadow-xl"
               />
-              <div className="min-w-0 space-y-2">
-                <p className="text-xs font-semibold text-[#1ED760]">
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-semibold text-emerald-600 dark:text-[#1ED760]">
                   {formatSourceLabel(activeTrack.sourceType)} ·{' '}
-                  {activeTrack.hasLocalAudioBlob ? 'Offline Vault' : 'Streaming'}
+                  {activeTrack.hasLocalAudioBlob ? 'Saved Offline' : 'Streaming'}
                 </p>
-                <h1 className="text-2xl sm:text-4xl font-bold text-white tracking-tight leading-tight line-clamp-2 text-balance">
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight line-clamp-2 text-balance">
                   {activeTrack.title}
                 </h1>
-                <p className="text-base sm:text-lg text-zinc-400 truncate">
+                <p className="text-base text-slate-600 dark:text-zinc-400 truncate">
                   {activeTrack.creator}
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3 my-6">
+            {/* Scrubber */}
+            <div className="space-y-2.5 my-6">
               <input
                 type="range"
                 min={0}
@@ -175,117 +201,155 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 aria-label="Track playback position"
                 className="w-full ev-scrubber ev-scrubber-lg"
                 style={{
-                  background: `linear-gradient(to right, #1ED760 ${progressPct}%, #272B33 ${progressPct}%)`,
+                  background: `linear-gradient(to right, #1ED760 ${progressPct}%, ${trackBg} ${progressPct}%)`,
                   borderRadius: '9999px',
                 }}
               />
-              <div className="flex items-center justify-between text-sm font-mono text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400">
                 <span>{formatDuration(currentTime)}</span>
                 <span>{formatDuration(duration)}</span>
               </div>
             </div>
 
-            {/* Waze Oversized Road-Safe Controls */}
-            <div className="space-y-3.5">
-              <div className="grid grid-cols-3 gap-4 items-center">
-                <button
-                  type="button"
-                  onClick={onPrev}
-                  className="min-h-[76px] rounded-3xl bg-[#181B20] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#23272F] transition-all cursor-pointer"
-                  aria-label="Previous track"
-                >
-                  <SkipBack className="w-8 h-8" />
-                </button>
+            {/* Single Unified Primary Transport Row */}
+            <div className="flex items-center justify-between gap-2 sm:gap-5">
+              <button
+                type="button"
+                onClick={() => onSeekRelative(-15)}
+                className="min-h-[56px] min-w-[56px] rounded-full bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent flex items-center justify-center gap-1 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-[#23272F] cursor-pointer"
+                aria-label="Rewind 15 seconds"
+              >
+                <RotateCcw className="w-4 h-4 text-sky-600 dark:text-[#33CCFF]" />
+                <span>15</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={onTogglePlay}
-                  className="min-h-[88px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center active:scale-[0.98] hover:bg-[#3BE477] transition-all cursor-pointer shadow-xl"
-                  aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
-                >
-                  {isPlaying ? (
-                    <Pause className="w-11 h-11 fill-[#090B0E]" />
-                  ) : (
-                    <Play className="w-11 h-11 fill-[#090B0E] ml-1" />
-                  )}
-                </button>
+              <button
+                type="button"
+                onClick={onPrev}
+                className="min-h-[64px] min-w-[64px] rounded-full bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent flex items-center justify-center text-slate-900 dark:text-white active:scale-[0.97] hover:bg-slate-100 dark:hover:bg-[#23272F] transition-all cursor-pointer"
+                aria-label="Previous track"
+              >
+                <SkipBack className="w-7 h-7" />
+              </button>
 
-                <button
-                  type="button"
-                  onClick={onNext}
-                  className="min-h-[76px] rounded-3xl bg-[#181B20] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#23272F] transition-all cursor-pointer"
-                  aria-label="Next track"
-                >
-                  <SkipForward className="w-8 h-8" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="min-h-[84px] min-w-[84px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center active:scale-[0.97] hover:bg-[#3BE477] transition-all cursor-pointer shadow-xl shrink-0"
+                aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
+              >
+                {isPlaying ? (
+                  <Pause className="w-10 h-10 fill-[#090B0E]" />
+                ) : (
+                  <Play className="w-10 h-10 fill-[#090B0E] ml-1" />
+                )}
+              </button>
 
-              <div className="grid grid-cols-3 gap-4">
-                <button
-                  type="button"
-                  onClick={() => onSeekRelative(-15)}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#1C2026] cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4 text-[#33CCFF]" />
-                  <span>-15s</span>
-                </button>
+              <button
+                type="button"
+                onClick={onNext}
+                className="min-h-[64px] min-w-[64px] rounded-full bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent flex items-center justify-center text-slate-900 dark:text-white active:scale-[0.97] hover:bg-slate-100 dark:hover:bg-[#23272F] transition-all cursor-pointer"
+                aria-label="Next track"
+              >
+                <SkipForward className="w-7 h-7" />
+              </button>
 
-                <button
-                  type="button"
-                  onClick={onCycleSpeed}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center text-sm font-mono font-semibold text-[#33CCFF] hover:bg-[#1C2026] cursor-pointer"
-                >
-                  {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSeekRelative(15)}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#1C2026] cursor-pointer"
-                >
-                  <span>+15s</span>
-                  <RotateCw className="w-4 h-4 text-[#33CCFF]" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onSeekRelative(15)}
+                className="min-h-[56px] min-w-[56px] rounded-full bg-white dark:bg-[#181B20] border border-slate-200 dark:border-transparent flex items-center justify-center gap-1 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-[#23272F] cursor-pointer"
+                aria-label="Forward 15 seconds"
+              >
+                <span>15</span>
+                <RotateCw className="w-4 h-4 text-sky-600 dark:text-[#33CCFF]" />
+              </button>
             </div>
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
-            <p className="text-lg font-semibold text-white">No Track Selected</p>
+            <p className="text-lg font-semibold text-slate-900 dark:text-white">No Track Selected</p>
             <button
               type="button"
               onClick={() => setShowQueueDrawer(true)}
-              className="min-h-[56px] px-8 rounded-full bg-[#1ED760] text-[#090B0E] font-bold text-base cursor-pointer"
+              className="min-h-[52px] px-8 rounded-full bg-[#1ED760] text-[#090B0E] font-bold text-sm cursor-pointer"
             >
               Open Queue
             </button>
           </div>
         )}
+
+        {/* Unified Bottom Dock for Secondary Actions */}
+        <div className="pt-6 border-t border-slate-200 dark:border-white/[0.06] flex items-center justify-around gap-1 sm:gap-2">
+          <button
+            type="button"
+            onClick={onCycleSpeed}
+            className="min-h-[48px] px-3 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-mono font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-[#181B20] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Gauge className="w-4 h-4 text-sky-600 dark:text-[#33CCFF]" />
+            <span>{playbackRate.toFixed(2).replace(/\.00$/, '.0')}x</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowVoiceSearch(true)}
+            className="min-h-[48px] px-3 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-[#181B20] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Mic className="w-4 h-4 text-sky-600 dark:text-[#33CCFF]" />
+            <span>Voice</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSpotifyDrawer(true)}
+            className="min-h-[48px] px-3 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-[#181B20] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Music className="w-4 h-4 text-emerald-600 dark:text-[#1ED760]" />
+            <span>Spotify</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowQueueDrawer(true)}
+            className="min-h-[48px] px-3 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-[#181B20] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ListMusic className="w-4 h-4 text-emerald-600 dark:text-[#1ED760]" />
+            <span>Queue</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenAutoView}
+            className="hidden sm:flex min-h-[48px] px-4 rounded-full items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-zinc-200 hover:bg-slate-200/70 dark:hover:bg-[#181B20] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Monitor className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+            <span>Head Unit</span>
+          </button>
+        </div>
       </div>
 
       {/* Queue Bottom Sheet */}
       {showQueueDrawer && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Driving Queue"
         >
-          <div className="w-full max-w-2xl max-h-[82vh] rounded-t-3xl sm:rounded-3xl bg-[#14171B] border border-white/10 flex flex-col overflow-hidden">
-            <div className="w-10 h-1.5 bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-base font-semibold text-white">Queue</h2>
+          <div className="w-full max-w-2xl max-h-[82vh] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14171B] border border-slate-200 dark:border-white/10 flex flex-col overflow-hidden">
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/[0.06]">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">Queue</h2>
               <button
                 type="button"
                 onClick={() => setShowQueueDrawer(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-500 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Close queue"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-white/[0.06] p-3">
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-white/[0.06] p-3">
               {playableTracks.map((t) => {
                 const selected = t.id === activeTrack?.id;
                 return (
@@ -297,7 +361,9 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                       setShowQueueDrawer(false);
                     }}
                     className={`w-full min-h-[68px] px-4 py-3 rounded-xl flex items-center gap-4 text-left transition-colors cursor-pointer ${
-                      selected ? 'bg-[#1C2026]' : 'hover:bg-[#181B20]'
+                      selected
+                        ? 'bg-emerald-50 dark:bg-[#1C2026]'
+                        : 'hover:bg-slate-50 dark:hover:bg-[#181B20]'
                     }`}
                   >
                     <CoverArt
@@ -307,10 +373,18 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                       className="w-12 h-12 rounded-lg shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold truncate ${selected ? 'text-[#1ED760]' : 'text-white'}`}>
+                      <p
+                        className={`text-sm font-semibold truncate ${
+                          selected
+                            ? 'text-emerald-600 dark:text-[#1ED760]'
+                            : 'text-slate-900 dark:text-white'
+                        }`}
+                      >
                         {t.title}
                       </p>
-                      <p className="text-xs text-zinc-400 truncate mt-0.5">{t.creator}</p>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                        {t.creator}
+                      </p>
                     </div>
                   </button>
                 );
@@ -323,19 +397,21 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
       {/* Voice Search Overlay */}
       {showVoiceSearch && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Voice Search YouTube"
         >
-          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-[#14171B] border border-white/10 flex flex-col overflow-hidden">
-            <div className="w-10 h-1.5 bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-base font-semibold text-white">Voice Search YouTube</h2>
+          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14171B] border border-slate-200 dark:border-white/10 flex flex-col overflow-hidden">
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/[0.06]">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Voice Search YouTube
+              </h2>
               <button
                 type="button"
                 onClick={() => setShowVoiceSearch(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-500 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Close voice search"
               >
                 <X className="w-5 h-5" />
@@ -351,6 +427,43 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                   onSelectYouTubeResult(result, autoPlay);
                   setShowVoiceSearch(false);
                 }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Spotify Playlists Bottom Sheet */}
+      {showSpotifyDrawer && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Spotify Playlists"
+        >
+          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#14171B] border border-slate-200 dark:border-white/10 flex flex-col overflow-hidden">
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/[0.06]">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Spotify Playlists
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowSpotifyDrawer(false)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-slate-500 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+                aria-label="Close Spotify playlists"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto">
+              <SpotifyPanel
+                isOnline={isOnline}
+                drivingMode
+                onAuthChange={onSpotifyAuthChange}
+                onAddSpotifyTracks={onAddSpotifyTracks}
+                onPlaybackStarted={() => setShowSpotifyDrawer(false)}
               />
             </div>
           </div>
