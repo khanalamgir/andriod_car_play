@@ -4,6 +4,7 @@
 //  - Web: goes through the Express server (/api/...), which does the fetching.
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import {
+  extractYouTubeHits,
   extractYouTubeVideoId,
   parseYouTubeSearchHtml,
   stripHtml,
@@ -16,6 +17,11 @@ export const isNativeApp = Capacitor.isNativePlatform();
 
 const BROWSER_UA =
   'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+// Desktop UA for youtube.com: a mobile UA is redirected to m.youtube.com,
+// whose page layout differs.
+const DESKTOP_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const YT_CONSENT_COOKIE = 'CONSENT=YES+cb; SOCS=CAI';
 const MAX_RSS_BYTES = 12 * 1024 * 1024;
 
 function isHttpUrl(raw: string): boolean {
@@ -59,11 +65,50 @@ export async function searchYouTube(query: string): Promise<YouTubeSearchHit[]> 
     const data = await postJson<{ results?: YouTubeSearchHit[] }>('/api/youtube/search', { query: clean });
     return Array.isArray(data.results) ? data.results : [];
   }
-  const html = await nativeGetText(`https://www.youtube.com/results?search_query=${encodeURIComponent(clean)}`, {
-    // Skips the EU consent interstitial so the results page is returned.
-    Cookie: 'CONSENT=YES+cb; SOCS=CAI',
-  });
-  return parseYouTubeSearchHtml(html.slice(0, 3 * 1024 * 1024), 12);
+  // 1) YouTube's own JSON search endpoint (what youtube.com itself calls).
+  let firstError: unknown = null;
+  try {
+    const res = await CapacitorHttp.post({
+      url: 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': DESKTOP_UA,
+        'Accept-Language': 'en-US,en;q=0.9',
+        Origin: 'https://www.youtube.com',
+        Cookie: YT_CONSENT_COOKIE,
+        'X-YouTube-Client-Name': '1',
+        'X-YouTube-Client-Version': '2.20241126.01.00',
+      },
+      data: {
+        context: { client: { clientName: 'WEB', clientVersion: '2.20241126.01.00', hl: 'en', gl: 'US' } },
+        query: clean,
+        params: 'EgIQAQ%3D%3D', // videos only
+      },
+      responseType: 'json',
+      connectTimeout: 10_000,
+      readTimeout: 15_000,
+    });
+    if (res.status >= 200 && res.status < 300) {
+      const body = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+      const hits = extractYouTubeHits(body, 12);
+      if (hits.length) return hits;
+    } else {
+      firstError = new Error(`YouTube responded with status ${res.status}.`);
+    }
+  } catch (err) {
+    firstError = err;
+  }
+
+  // 2) Fallback: the desktop results page.
+  try {
+    const html = await nativeGetText(`https://www.youtube.com/results?search_query=${encodeURIComponent(clean)}&hl=en`, {
+      'User-Agent': DESKTOP_UA,
+      Cookie: YT_CONSENT_COOKIE,
+    });
+    return parseYouTubeSearchHtml(html.slice(0, 4 * 1024 * 1024), 12);
+  } catch (err) {
+    throw firstError instanceof Error ? firstError : err;
+  }
 }
 
 export interface ResolvedYouTubeVideo {
