@@ -86,3 +86,21 @@ test('parses a podcast feed and rejects entity declarations', () => {
   assert.match(feed.episodes[0].id, /^rss-[a-z0-9]+$/);
   assert.throws(() => parsePodcastRss('<!DOCTYPE x [<!ENTITY a "b">]><rss/>'), /entity/);
 });
+
+test('parses Spotify playlist items in the 2026 (item) and old (track) shapes', async () => {
+  const { parseSpotifyPlaylistItems } = await import('../shared/spotify.ts');
+  const tracks = parseSpotifyPlaylistItems({
+    items: [
+      { item: { id: 'abc123', type: 'track', name: 'New <i>Shape</i>', duration_ms: 61000, artists: [{ name: 'A' }, { name: 'B' }], album: { name: 'Alb', images: [{ url: 'https://i.scdn.co/x.jpg' }] }, external_urls: { spotify: 'https://open.spotify.com/track/abc123' } } },
+      { track: { id: 'old456', name: 'Old Shape' } },
+      { item: { id: 'ep789', type: 'episode', name: 'Podcast ep' } },
+      { item: null },
+      null,
+    ],
+  });
+  assert.deepEqual(tracks.map((t) => t.id), ['abc123', 'old456']);
+  assert.equal(tracks[0].title, 'New Shape');
+  assert.equal(tracks[0].artist, 'A, B');
+  assert.equal(tracks[0].durationSeconds, 61);
+  assert.equal(tracks[0].artworkUrl, 'https://i.scdn.co/x.jpg');
+});
