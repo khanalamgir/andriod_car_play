@@ -12,10 +12,10 @@ import {
   Mic,
   X,
 } from 'lucide-react';
-import type { MediaTrack, YouTubeSearchResult } from '../types/media';
+import type { MediaTrack, SpotifyPlaylistTrack, YouTubeSearchResult } from '../types/media';
 import { formatDuration, formatSourceLabel } from '../utils/format';
 import { CoverArt } from './CoverArt';
-import { YouTubeVoiceSearch } from './YouTubeVoiceSearch';
+import { DRIVE_SOURCES, DriveSourceSheet, type DriveSource } from './DriveSourceSheet';
 
 interface CarModeViewProps {
   activeTrack: MediaTrack | null;
@@ -34,6 +34,7 @@ interface CarModeViewProps {
   onSelectTrack: (track: MediaTrack) => void;
   onSearchYouTube: (query: string) => Promise<{ results: YouTubeSearchResult[]; error?: string }>;
   onSelectYouTubeResult: (result: YouTubeSearchResult, autoPlay: boolean) => void;
+  onPlaySpotifyPlaylist: (tracks: SpotifyPlaylistTrack[], playlistName: string) => Promise<void>;
   onExit: () => void;
 }
 
@@ -58,11 +59,12 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
   onSelectTrack,
   onSearchYouTube,
   onSelectYouTubeResult,
+  onPlaySpotifyPlaylist,
   onExit,
 }) => {
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [showQueueDrawer, setShowQueueDrawer] = useState(false);
-  const [showVoiceSearch, setShowVoiceSearch] = useState(false);
+  const [openSource, setOpenSource] = useState<DriveSource | null>(null);
 
   useEffect(() => {
     let sentinel: WakeLockSentinelLike | null = null;
@@ -124,7 +126,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setShowVoiceSearch(true)}
+            onClick={() => setOpenSource('youtube')}
             className="min-h-[48px] px-5 rounded-full bg-accent-2 text-[#070911] flex items-center gap-2 text-sm font-bold hover:bg-accent-2-hi transition-colors cursor-pointer"
           >
             <Mic className="w-5 h-5" />
@@ -154,6 +156,28 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
             <ListMusic className="w-5 h-5 text-accent" />
             <span>Queue</span>
           </button>
+        </div>
+      </div>
+
+      {/* Source switcher: one tap to YouTube, Spotify, podcasts or files. */}
+      <div className="shrink-0 px-4 sm:px-8">
+        <div className="max-w-3xl mx-auto grid grid-cols-4 gap-2" aria-label="Switch source">
+          {DRIVE_SOURCES.map((s) => {
+            const playingFrom = activeTrack?.sourceType === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setOpenSource(s.id)}
+                className="min-h-[56px] rounded-2xl bg-white/[0.06] backdrop-blur-md flex items-center justify-center gap-2 text-sm font-semibold text-white hover:bg-white/[0.1] active:scale-[0.98] transition-all cursor-pointer"
+                style={playingFrom ? { boxShadow: `inset 0 0 0 2px ${s.color}` } : undefined}
+                aria-label={`Open ${s.label}`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+                <span className="truncate">{s.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -337,41 +361,19 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
         </div>
       )}
 
-      {/* Voice Search Overlay */}
-      {showVoiceSearch && (
-        <div
-          className="fixed inset-0 z-50 inset-safe bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Voice Search YouTube"
-        >
-          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-[#0F1322] border border-white/10 flex flex-col overflow-hidden">
-            <div className="w-10 h-1.5 bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
-              <h2 className="text-base font-semibold text-white">Voice Search YouTube</h2>
-              <button
-                type="button"
-                onClick={() => setShowVoiceSearch(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-zinc-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                aria-label="Close voice search"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto">
-              <YouTubeVoiceSearch
-                isOnline={isOnline}
-                drivingSize
-                onSearchYouTube={onSearchYouTube}
-                onSelectResult={(result, autoPlay) => {
-                  onSelectYouTubeResult(result, autoPlay);
-                  setShowVoiceSearch(false);
-                }}
-              />
-            </div>
-          </div>
-        </div>
+      {openSource && (
+        <DriveSourceSheet
+          source={openSource}
+          tracks={tracks}
+          activeTrackId={activeTrack?.id ?? null}
+          isOnline={isOnline}
+          onClose={() => setOpenSource(null)}
+          onSwitchSource={setOpenSource}
+          onSelectTrack={onSelectTrack}
+          onSearchYouTube={onSearchYouTube}
+          onSelectYouTubeResult={onSelectYouTubeResult}
+          onPlaySpotifyPlaylist={onPlaySpotifyPlaylist}
+        />
       )}
     </div>
   );
