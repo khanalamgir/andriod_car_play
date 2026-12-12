@@ -93,7 +93,7 @@ This repository includes `capacitor.config.json` pre-configured for `com.driveca
   ```
   And in your server's `.env`, set:
   ```env
-  ALLOWED_APP_ORIGINS="https://localhost,capacitor://localhost"
+  ALLOWED_APP_ORIGINS="https://app.drivecast.audio"
   ```
 
 ### Generate the `android/` Gradle Project
@@ -130,7 +130,7 @@ This repository includes `capacitor.config.json` pre-configured for `com.driveca
 
 `.github/workflows/android-apk.yml` builds the APK on every push to `main` / `optimized`, on `v*` tags, or manually (**Actions → Android APK → Run workflow**). Download it from the run's **Artifacts** (`drivecast-audio-apk`).
 
-- Set repository **variable** `VITE_API_BASE_URL` to your deployed server URL, and set `ALLOWED_APP_ORIGINS=https://localhost` on that server.
+- Set repository **variable** `VITE_API_BASE_URL` to your deployed server URL, and set `ALLOWED_APP_ORIGINS=https://app.drivecast.audio` on that server.
 - Optional signed release APK: add secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload-keystore.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ### Option B — locally
