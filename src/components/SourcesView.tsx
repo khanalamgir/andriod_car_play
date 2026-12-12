@@ -1,3 +1,4 @@
+import { loadPodcastFeed } from '../services/onlineSources';
 import React, { useState } from 'react';
 import {
   Upload,
@@ -16,7 +17,6 @@ import type {
   SpotifyPlaylistTrack,
   YouTubeSearchResult,
 } from '../types/media';
-import { apiUrl } from '../utils/apiUrl';
 import { formatBytes, formatDuration } from '../utils/format';
 import { YouTubeVoiceSearch } from './YouTubeVoiceSearch';
 import { SpotifyPanel } from './SpotifyPanel';
@@ -49,31 +49,31 @@ const TOP_SUGGESTED_PODCASTS: SuggestedPodcast[] = [
     title: 'NPR News Now',
     meta: 'News · Hourly',
     url: 'https://feeds.npr.org/500005/podcast.xml',
-    accent: 'text-[#33CCFF]',
+    accent: 'bg-gradient-to-br from-[#3d8bff] to-[#1f4fd8]',
   },
   {
     title: "NASA's Curious Universe",
     meta: 'Science · Space',
     url: 'https://www.nasa.gov/feeds/podcasts/curious-universe',
-    accent: 'text-[#1ED760]',
+    accent: 'bg-gradient-to-br from-[#7b5cff] to-[#2bb3ff]',
   },
   {
     title: 'BBC Global News',
     meta: 'World · Daily',
     url: 'https://podcasts.files.bbci.co.uk/p02nq0gn.rss',
-    accent: 'text-amber-300',
+    accent: 'bg-gradient-to-br from-[#ffb443] to-[#f0561a]',
   },
   {
     title: 'NPR Planet Money',
     meta: 'Economics · Stories',
     url: 'https://feeds.npr.org/510289/podcast.xml',
-    accent: 'text-[#1ED760]',
+    accent: 'bg-gradient-to-br from-[#2fe08a] to-[#0f9e74]',
   },
   {
     title: 'Darknet Diaries',
     meta: 'Tech · Cybersecurity',
     url: 'https://podcast.darknetdiaries.com',
-    accent: 'text-[#33CCFF]',
+    accent: 'bg-gradient-to-br from-[#ff4b6e] to-[#8a1fd8]',
   },
 ];
 
@@ -110,20 +110,11 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
     setRssError(null);
 
     try {
-      const res = await fetch(apiUrl('/api/rss/parse'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: cleanUrl }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setRssError(data.error || 'Could not load podcast RSS feed.');
-        setFeedData(null);
-      } else {
-        setFeedData(data as PodcastFeedResponse);
-      }
-    } catch {
-      setRssError('Network error while contacting feed parser.');
+      const data = await loadPodcastFeed(cleanUrl);
+      setFeedData(data as PodcastFeedResponse);
+    } catch (err) {
+      setRssError(err instanceof Error ? err.message : 'Could not load this podcast feed.');
+      setFeedData(null);
     } finally {
       setRssLoading(false);
     }
@@ -146,45 +137,51 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
     setYtLoading(false);
   };
 
+  // Each source keeps its own colour everywhere it appears.
   const sourceTiles: {
     id: SourceTab;
     label: string;
     subtitle: string;
     Icon: React.ComponentType<{ className?: string }>;
-    accentText: string;
-    accentBar: string;
+    iconBlock: string;
+    activeRing: string;
+    activeText: string;
   }[] = [
     {
       id: 'podcasts',
       label: 'Podcasts',
       subtitle: 'Top shows & RSS feeds',
       Icon: Radio,
-      accentText: 'text-[#1ED760]',
-      accentBar: 'ring-1 ring-[#1ED760]/60 bg-[#232830]',
+      iconBlock: 'bg-gradient-to-br from-src-podcast to-[#6d3bd8] text-white',
+      activeRing: 'ring-2 ring-src-podcast/70 bg-src-podcast/15',
+      activeText: 'text-src-podcast',
     },
     {
       id: 'spotify',
       label: 'Spotify',
       subtitle: 'Connect your playlists',
       Icon: Music,
-      accentText: 'text-[#1ED760]',
-      accentBar: 'ring-1 ring-[#1ED760]/60 bg-[#232830]',
+      iconBlock: 'bg-gradient-to-br from-src-spotify to-[#0f9e46] text-[#04130a]',
+      activeRing: 'ring-2 ring-src-spotify/70 bg-src-spotify/15',
+      activeText: 'text-src-spotify',
     },
     {
       id: 'youtube',
       label: 'YouTube',
       subtitle: 'Voice search & links',
       Icon: Headphones,
-      accentText: 'text-[#33CCFF]',
-      accentBar: 'ring-1 ring-[#33CCFF]/60 bg-[#232830]',
+      iconBlock: 'bg-gradient-to-br from-src-youtube to-[#c4162a] text-white',
+      activeRing: 'ring-2 ring-src-youtube/70 bg-src-youtube/15',
+      activeText: 'text-src-youtube',
     },
     {
       id: 'files',
       label: 'Local Files',
       subtitle: 'MP3, M4A & audio files',
       Icon: Upload,
-      accentText: 'text-white',
-      accentBar: 'ring-1 ring-white/40 bg-[#232830]',
+      iconBlock: 'bg-gradient-to-br from-src-upload to-[#f07a1a] text-[#1d1102]',
+      activeRing: 'ring-2 ring-src-upload/70 bg-src-upload/15',
+      activeText: 'text-src-upload',
     },
   ];
 
@@ -202,32 +199,23 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
 
       {/* Spotify-Style Quick-Select Grid (Consistent with Home Quick-Play Tiles) */}
       <section aria-label="Audio sources" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {sourceTiles.map(({ id, label, subtitle, Icon, accentText, accentBar }) => {
+        {sourceTiles.map(({ id, label, subtitle, Icon, iconBlock, activeRing, activeText }) => {
           const active = tab === id;
           return (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`flex items-center gap-3 rounded-lg overflow-hidden pr-3 text-left transition-colors cursor-pointer min-h-[60px] ${
-                active ? accentBar : 'bg-[#181B20] hover:bg-[#21252C]'
+              aria-pressed={active}
+              className={`flex items-center gap-3 rounded-xl overflow-hidden pr-3 text-left transition-all cursor-pointer min-h-[64px] ${
+                active ? activeRing : 'bg-[#121628] hover:bg-[#191F37]'
               }`}
             >
-              <div
-                className={`w-[56px] sm:w-[60px] h-[60px] shrink-0 flex items-center justify-center ${
-                  active ? 'bg-[#14171B]' : 'bg-[#1F242B]'
-                }`}
-              >
-                <Icon className={`w-5 h-5 ${active ? accentText : 'text-zinc-400'}`} />
+              <div className={`w-[60px] h-[64px] shrink-0 flex items-center justify-center ${iconBlock}`}>
+                <Icon className="w-6 h-6" />
               </div>
               <div className="min-w-0 flex-1 py-1">
-                <p
-                  className={`text-sm font-semibold truncate ${
-                    active ? accentText : 'text-white'
-                  }`}
-                >
-                  {label}
-                </p>
+                <p className={`text-sm font-semibold truncate ${active ? activeText : 'text-white'}`}>{label}</p>
                 <p className="text-xs text-zinc-400 truncate mt-0.5">{subtitle}</p>
               </div>
             </button>
@@ -254,23 +242,23 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
                     type="button"
                     disabled={!isOnline || rssLoading}
                     onClick={() => void handleParseFeed(podcast.url)}
-                    className={`group flex items-center gap-3 rounded-lg overflow-hidden pr-3 text-left transition-colors cursor-pointer min-h-[60px] disabled:opacity-50 ${
+                    className={`group flex items-center gap-3 rounded-xl overflow-hidden pr-3 text-left transition-colors cursor-pointer min-h-[60px] disabled:opacity-50 ${
                       isSelected
-                        ? 'bg-[#232830] ring-1 ring-[#1ED760]/50'
-                        : 'bg-[#181B20] hover:bg-[#21252C]'
+                        ? 'bg-[#1B213C] ring-1 ring-accent/50'
+                        : 'bg-[#121628] hover:bg-[#191F37]'
                     }`}
                   >
-                    <div className="w-[56px] h-[60px] bg-[#14171B] shrink-0 flex items-center justify-center">
+                    <div className={`w-[56px] h-[60px] shrink-0 flex items-center justify-center text-white ${podcast.accent}`}>
                       {isLoadingThis ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-[#1ED760]" />
+                        <Loader2 className="w-5 h-5 animate-spin" />
                       ) : (
-                        <Radio className={`w-5 h-5 ${podcast.accent}`} />
+                        <Radio className="w-5 h-5" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1 py-1">
                       <p
                         className={`text-sm font-semibold truncate ${
-                          isSelected ? 'text-[#1ED760]' : 'text-white'
+                          isSelected ? 'text-accent' : 'text-white'
                         }`}
                       >
                         {podcast.title}
@@ -284,7 +272,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-5">
+          <section className="rounded-2xl border border-white/[0.06] bg-[#0F1322] p-6 space-y-5">
             <div>
               <h2 className="text-base font-semibold text-white">Custom RSS Feed</h2>
               <p className="text-xs text-zinc-400 mt-0.5">
@@ -306,12 +294,12 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
                 placeholder="https://example.com/podcast/feed.xml"
                 aria-label="Podcast RSS feed URL"
                 disabled={!isOnline}
-                className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#1C2026] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#1ED760] disabled:opacity-50"
+                className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#151A2F] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-accent disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={rssLoading || !rssUrl.trim() || !isOnline}
-                className="min-h-[44px] px-6 rounded-full bg-[#1ED760] text-[#090B0E] font-semibold text-xs hover:bg-[#3BE477] transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
+                className="min-h-[44px] px-6 rounded-full bg-accent text-[#070911] font-semibold text-xs hover:bg-accent-hi transition-colors disabled:opacity-50 whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
               >
                 {rssLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                 {rssLoading ? 'Loading...' : 'Load Feed'}
@@ -360,7 +348,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => void onAddPodcastEpisode(ep, true)}
-                          className="min-h-[36px] flex items-center gap-1.5 px-4 rounded-full bg-[#1ED760] text-[#090B0E] text-xs font-semibold hover:bg-[#3BE477] cursor-pointer"
+                          className="min-h-[36px] flex items-center gap-1.5 px-4 rounded-full bg-accent text-[#070911] text-xs font-semibold hover:bg-accent-hi cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
                           Offline
@@ -386,7 +374,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
       {/* Option 3: YouTube Search & Paste Link */}
       {tab === 'youtube' && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-4">
+          <section className="rounded-2xl border border-white/[0.06] bg-[#0F1322] p-6 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-white">Search YouTube Audio</h2>
               <p className="text-xs text-zinc-400 mt-0.5">
@@ -400,7 +388,7 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
             />
           </section>
 
-          <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-3">
+          <section className="rounded-2xl border border-white/[0.06] bg-[#0F1322] p-6 space-y-3">
             <h2 className="text-sm font-semibold text-white">Or Paste a YouTube Link</h2>
             <form onSubmit={handleResolveYouTube} className="flex flex-col sm:flex-row gap-2.5">
               <input
@@ -410,12 +398,12 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
                 placeholder="https://www.youtube.com/watch?v=..."
                 aria-label="YouTube video link"
                 disabled={!isOnline}
-                className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#1C2026] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#33CCFF] disabled:opacity-50"
+                className="flex-1 min-h-[44px] rounded-full border border-white/[0.08] bg-[#151A2F] px-4 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-accent-2 disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={ytLoading || !ytUrl.trim() || !isOnline}
-                className="min-h-[44px] px-5 rounded-full bg-white text-xs font-semibold text-[#090B0E] hover:bg-zinc-200 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                className="min-h-[44px] px-5 rounded-full bg-white text-xs font-semibold text-[#070911] hover:bg-zinc-200 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 {ytLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                 <span>Add Link</span>
@@ -427,14 +415,14 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
                 {ytError}
               </p>
             )}
-            {ytSuccess && <p className="text-xs text-[#1ED760]">{ytSuccess}</p>}
+            {ytSuccess && <p className="text-xs text-accent">{ytSuccess}</p>}
           </section>
         </div>
       )}
 
       {/* Option 4: Local Audio Uploads */}
       {tab === 'files' && (
-        <section className="rounded-2xl border border-white/[0.06] bg-[#14171B] p-6 space-y-4">
+        <section className="rounded-2xl border border-white/[0.06] bg-[#0F1322] p-6 space-y-4">
           <div>
             <h2 className="text-base font-semibold text-white">Local Audio Files</h2>
             <p className="text-xs text-zinc-400 mt-0.5">
@@ -457,11 +445,11 @@ export const SourcesView: React.FC<SourcesViewProps> = ({
             }}
             className={`flex flex-col items-center justify-center rounded-2xl border border-dashed p-10 text-center transition-colors cursor-pointer ${
               isDragging
-                ? 'border-[#1ED760] bg-[#1ED760]/10'
-                : 'border-white/15 bg-[#181B20] hover:border-white/35'
+                ? 'border-accent bg-accent/10'
+                : 'border-white/15 bg-[#121628] hover:border-white/35'
             }`}
           >
-            <Upload className="w-7 h-7 text-[#1ED760] mb-3" />
+            <Upload className="w-7 h-7 text-accent mb-3" />
             <span className="text-sm font-medium text-white">
               Choose audio files or drop them here
             </span>

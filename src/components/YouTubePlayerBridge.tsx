@@ -95,6 +95,10 @@ export const YouTubePlayerBridge: React.FC<YouTubePlayerBridgeProps> = ({
           playsinline: 1,
           rel: 0,
           modestbranding: 1,
+          // YouTube refuses to play embeds whose origin it cannot verify
+          // ("Error 153") — the Android app's WebView origin must be passed.
+          origin: window.location.origin,
+          widget_referrer: window.location.origin,
         },
         events: {
           onReady: (e) => {

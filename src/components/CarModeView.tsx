@@ -92,13 +92,30 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
   const playableTracks = tracks.filter((t) => isOnline || t.hasLocalAudioBlob);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col inset-safe bg-[#090B0E] text-white select-none overflow-hidden">
+    <div className="fixed inset-0 z-40 flex flex-col inset-safe bg-[#070911] text-white select-none overflow-hidden isolate">
+      {/* Ambient backdrop: the playing artwork, blurred, washed with the live accent. */}
+      {activeTrack?.artworkUrl && (
+        <img
+          src={activeTrack.artworkUrl}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 h-full w-full object-cover scale-125 blur-3xl opacity-30 pointer-events-none"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(90% 60% at 50% 0%, color-mix(in oklab, var(--dyn-accent) 38%, transparent), transparent 65%), linear-gradient(to bottom, transparent 40%, #070911 92%)',
+        }}
+      />
       {/* Waze-Inspired Floating Top Driving Bar */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 py-4 border-b border-white/[0.06]">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 py-4">
         <button
           type="button"
           onClick={onExit}
-          className="min-h-[48px] px-5 rounded-full bg-[#181B20] flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-[#22262E] cursor-pointer"
+          className="min-h-[48px] px-5 rounded-full bg-white/10 backdrop-blur-md flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-white/15 cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5 text-white" />
           <span>Exit</span>
@@ -108,7 +125,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
           <button
             type="button"
             onClick={() => setShowVoiceSearch(true)}
-            className="min-h-[48px] px-5 rounded-full bg-[#33CCFF] text-[#090B0E] flex items-center gap-2 text-sm font-bold hover:bg-[#5CD6FF] transition-colors cursor-pointer"
+            className="min-h-[48px] px-5 rounded-full bg-accent-2 text-[#070911] flex items-center gap-2 text-sm font-bold hover:bg-accent-2-hi transition-colors cursor-pointer"
           >
             <Mic className="w-5 h-5" />
             <span>Voice</span>
@@ -119,8 +136,8 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
             onClick={() => setWakeLockActive((v) => !v)}
             className={`min-h-[48px] min-w-[48px] px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-mono transition-colors cursor-pointer ${
               wakeLockActive
-                ? 'bg-[#1ED760]/20 text-[#1ED760] border border-[#1ED760]/40'
-                : 'bg-[#181B20] text-zinc-400 hover:text-white'
+                ? 'bg-accent/20 text-accent border border-accent/40'
+                : 'bg-[#121628] text-zinc-400 hover:text-white'
             }`}
             title="Keep screen awake"
             aria-label="Toggle keep screen awake"
@@ -132,9 +149,9 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
           <button
             type="button"
             onClick={() => setShowQueueDrawer(true)}
-            className="min-h-[48px] px-5 rounded-full bg-[#181B20] flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-[#22262E] cursor-pointer"
+            className="min-h-[48px] px-5 rounded-full bg-white/10 backdrop-blur-md flex items-center gap-2 text-sm font-semibold text-zinc-100 hover:bg-white/15 cursor-pointer"
           >
-            <ListMusic className="w-5 h-5 text-[#1ED760]" />
+            <ListMusic className="w-5 h-5 text-accent" />
             <span>Queue</span>
           </button>
         </div>
@@ -149,10 +166,10 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 src={activeTrack.artworkUrl}
                 alt={activeTrack.title}
                 sourceType={activeTrack.sourceType}
-                className="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl shrink-0 shadow-2xl"
+                className="w-40 h-40 sm:w-48 sm:h-48 rounded-2xl shrink-0 shadow-[0_24px_60px_-12px_color-mix(in_oklab,var(--dyn-accent)_55%,transparent)]"
               />
               <div className="min-w-0 space-y-2">
-                <p className="text-xs font-semibold text-[#1ED760]">
+                <p className="text-xs font-semibold text-accent">
                   {formatSourceLabel(activeTrack.sourceType)} ·{' '}
                   {activeTrack.hasLocalAudioBlob ? 'Offline Vault' : 'Streaming'}
                 </p>
@@ -175,7 +192,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 aria-label="Track playback position"
                 className="w-full ev-scrubber ev-scrubber-lg"
                 style={{
-                  background: `linear-gradient(to right, #1ED760 ${progressPct}%, #272B33 ${progressPct}%)`,
+                  background: `linear-gradient(to right, var(--dyn-accent) ${progressPct}%, #1D2441 ${progressPct}%)`,
                   borderRadius: '9999px',
                 }}
               />
@@ -191,7 +208,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 <button
                   type="button"
                   onClick={onPrev}
-                  className="min-h-[76px] rounded-3xl bg-[#181B20] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#23272F] transition-all cursor-pointer"
+                  className="min-h-[76px] rounded-3xl bg-[#121628] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#1A213B] transition-all cursor-pointer"
                   aria-label="Previous track"
                 >
                   <SkipBack className="w-8 h-8" />
@@ -200,20 +217,20 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 <button
                   type="button"
                   onClick={onTogglePlay}
-                  className="min-h-[88px] rounded-full bg-[#1ED760] text-[#090B0E] flex items-center justify-center active:scale-[0.98] hover:bg-[#3BE477] transition-all cursor-pointer shadow-xl"
+                  className="min-h-[88px] rounded-full bg-accent text-[#070911] flex items-center justify-center active:scale-[0.98] hover:bg-accent-hi transition-all cursor-pointer shadow-xl"
                   aria-label={isPlaying ? 'Pause playback' : 'Resume playback'}
                 >
                   {isPlaying ? (
-                    <Pause className="w-11 h-11 fill-[#090B0E]" />
+                    <Pause className="w-11 h-11 fill-[#070911]" />
                   ) : (
-                    <Play className="w-11 h-11 fill-[#090B0E] ml-1" />
+                    <Play className="w-11 h-11 fill-[#070911] ml-1" />
                   )}
                 </button>
 
                 <button
                   type="button"
                   onClick={onNext}
-                  className="min-h-[76px] rounded-3xl bg-[#181B20] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#23272F] transition-all cursor-pointer"
+                  className="min-h-[76px] rounded-3xl bg-[#121628] flex items-center justify-center text-white active:scale-[0.98] hover:bg-[#1A213B] transition-all cursor-pointer"
                   aria-label="Next track"
                 >
                   <SkipForward className="w-8 h-8" />
@@ -224,16 +241,16 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSeekRelative(-15)}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#1C2026] cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#0F1322] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#151A2F] cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4 text-[#33CCFF]" />
+                  <RotateCcw className="w-4 h-4 text-accent-2" />
                   <span>-15s</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onCycleSpeed}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center text-sm font-mono font-semibold text-[#33CCFF] hover:bg-[#1C2026] cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#0F1322] flex items-center justify-center text-sm font-mono font-semibold text-accent-2 hover:bg-[#151A2F] cursor-pointer"
                 >
                   {playbackRate.toFixed(2).replace(/\.00$/, '.0')}x
                 </button>
@@ -241,10 +258,10 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onSeekRelative(15)}
-                  className="min-h-[58px] rounded-2xl bg-[#14171B] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#1C2026] cursor-pointer"
+                  className="min-h-[58px] rounded-2xl bg-[#0F1322] flex items-center justify-center gap-2 text-sm font-mono text-zinc-200 hover:bg-[#151A2F] cursor-pointer"
                 >
                   <span>+15s</span>
-                  <RotateCw className="w-4 h-4 text-[#33CCFF]" />
+                  <RotateCw className="w-4 h-4 text-accent-2" />
                 </button>
               </div>
             </div>
@@ -255,7 +272,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
             <button
               type="button"
               onClick={() => setShowQueueDrawer(true)}
-              className="min-h-[56px] px-8 rounded-full bg-[#1ED760] text-[#090B0E] font-bold text-base cursor-pointer"
+              className="min-h-[56px] px-8 rounded-full bg-accent text-[#070911] font-bold text-base cursor-pointer"
             >
               Open Queue
             </button>
@@ -271,7 +288,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
           aria-modal="true"
           aria-label="Driving Queue"
         >
-          <div className="w-full max-w-2xl max-h-[82vh] rounded-t-3xl sm:rounded-3xl bg-[#14171B] border border-white/10 flex flex-col overflow-hidden">
+          <div className="w-full max-w-2xl max-h-[82vh] rounded-t-3xl sm:rounded-3xl bg-[#0F1322] border border-white/10 flex flex-col overflow-hidden">
             <div className="w-10 h-1.5 bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
               <h2 className="text-base font-semibold text-white">Queue</h2>
@@ -297,7 +314,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                       setShowQueueDrawer(false);
                     }}
                     className={`w-full min-h-[68px] px-4 py-3 rounded-xl flex items-center gap-4 text-left transition-colors cursor-pointer ${
-                      selected ? 'bg-[#1C2026]' : 'hover:bg-[#181B20]'
+                      selected ? 'bg-[#151A2F]' : 'hover:bg-[#121628]'
                     }`}
                   >
                     <CoverArt
@@ -307,7 +324,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
                       className="w-12 h-12 rounded-lg shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold truncate ${selected ? 'text-[#1ED760]' : 'text-white'}`}>
+                      <p className={`text-sm font-semibold truncate ${selected ? 'text-accent' : 'text-white'}`}>
                         {t.title}
                       </p>
                       <p className="text-xs text-zinc-400 truncate mt-0.5">{t.creator}</p>
@@ -328,7 +345,7 @@ export const CarModeView: React.FC<CarModeViewProps> = ({
           aria-modal="true"
           aria-label="Voice Search YouTube"
         >
-          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-[#14171B] border border-white/10 flex flex-col overflow-hidden">
+          <div className="w-full max-w-2xl max-h-[86vh] rounded-t-3xl sm:rounded-3xl bg-[#0F1322] border border-white/10 flex flex-col overflow-hidden">
             <div className="w-10 h-1.5 bg-zinc-700 rounded-full mx-auto mt-3 sm:hidden" />
             <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.06]">
               <h2 className="text-base font-semibold text-white">Voice Search YouTube</h2>
